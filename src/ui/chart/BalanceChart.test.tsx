@@ -87,22 +87,53 @@ describe('BalanceChart (§6.15)', () => {
     expect(years.some((t) => t === '2022')).toBe(true);
   });
 
-  it('touch shows the values of the nearest month for every series, then hides', async () => {
+  it('touch shows the values of the nearest month for every series', async () => {
+    await draw({ width: 300 });
+    // Plot area 44…288 px spans 2023-12 … 2025-12; x≈50 is the first payment (2024-01).
+    await fireEvent(surface(), 'responderGrant', { nativeEvent: { locationX: 54 } });
+    expect(screen.getByText('2024-01: Current €23000 · Plan €23500')).toBeTruthy();
+    // Beyond the plan's last point: "–".
+    await fireEvent(surface(), 'responderMove', { nativeEvent: { locationX: 288 } });
+    expect(screen.getByText('2025-12: Current €0 · Plan –')).toBeTruthy();
+  });
+
+  // Regression: the readout disappeared 1.5 s after lifting the finger.
+  it('the readout stays after the finger lifts; tapping the same month again hides it', async () => {
     jest.useFakeTimers();
     try {
       await draw({ width: 300 });
-      // Plot area 44…288 px spans 2023-12 … 2025-12; x≈50 is the first payment (2024-01).
       await fireEvent(surface(), 'responderGrant', { nativeEvent: { locationX: 54 } });
-      expect(screen.getByText('2024-01: Current €23000 · Plan €23500')).toBeTruthy();
-      // Beyond the plan's last point: "–".
-      await fireEvent(surface(), 'responderMove', { nativeEvent: { locationX: 288 } });
-      expect(screen.getByText('2025-12: Current €0 · Plan –')).toBeTruthy();
       await fireEvent(surface(), 'responderRelease');
-      await act(async () => jest.advanceTimersByTime(1500));
-      expect(screen.queryByText(/^2025-12:/)).toBeNull();
+      await act(async () => jest.advanceTimersByTime(60_000));
+      expect(screen.getByText(/^2024-01:/)).toBeTruthy();
+      // Another month: moves the readout.
+      await fireEvent(surface(), 'responderGrant', { nativeEvent: { locationX: 288 } });
+      await fireEvent(surface(), 'responderRelease');
+      expect(screen.getByText(/^2025-12:/)).toBeTruthy();
+      // Dragging away from the shown month and back keeps it.
+      await fireEvent(surface(), 'responderGrant', { nativeEvent: { locationX: 288 } });
+      await fireEvent(surface(), 'responderMove', { nativeEvent: { locationX: 54 } });
+      await fireEvent(surface(), 'responderRelease');
+      expect(screen.getByText(/^2024-01:/)).toBeTruthy();
+      // Tapping the shown month hides it.
+      await fireEvent(surface(), 'responderGrant', { nativeEvent: { locationX: 54 } });
+      await fireEvent(surface(), 'responderRelease');
+      expect(screen.queryByText(/^2024-01:/)).toBeNull();
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  // Regression: the today marker used "warning", close to the orange chart2 line.
+  it('marks today in chart3, a color the two detail series do not use', async () => {
+    const third: ChartSeries = { ...plan, name: 'Third', color: 'chart3' };
+    await draw({ series: [current, plan, third], today: { date: '2024-06-15', label: 'today' } });
+    const todayStroke = all('RNSVGLine').find((l) => l.props.x1 === l.props.x2)!.props.stroke;
+    const strokeOf = (i: number) => paths()[i]!.stroke;
+    // Paths: current solid, current dotted, plan, third.
+    expect(todayStroke).toEqual(strokeOf(3));
+    expect(todayStroke).not.toEqual(strokeOf(0));
+    expect(todayStroke).not.toEqual(strokeOf(2));
   });
 
   it('hover follows the longest series even when it is not the first', async () => {
@@ -149,14 +180,37 @@ describe('BalanceChart (§6.15)', () => {
     expect(screen.queryByTestId(/^fixed-end-point-/)).toBeNull();
   });
 
-  it.each([
-    ['2024-03-01', 'start'],
-    // The full label does not fit right of a marker in the second half of a 300 px chart.
-    ['2025-01-01', 'end'],
-  ])('the fixed-rate end label at %s is anchored at the %s', async (date, anchor) => {
-    await draw({ fixedEnd: { date, label: 'Fixed-rate end 01/2025' } });
-    const label = all('RNSVGText').find((t) => t.queryAll((c) => String(c.props.content ?? '').startsWith('Fixed-rate end')).length > 0)!;
-    expect(label.props.font.textAnchor).toBe(anchor);
+  // The label is always right of the marker (it used to flip to the left near the right edge).
+  const markerAndLabel = () => {
+    const marker = all('RNSVGLine').find((l) => l.props.x1 === l.props.x2)!;
+    const labels = all('RNSVGText').filter((t) => t.queryAll((c) => /Fixed-rate|\d\d\/20\d\d/.test(String(c.props.content ?? ''))).length > 0 && t.props.testID !== 'x-start');
+    const content = (t: (typeof labels)[number]) => t.queryAll((c) => c.props.content != null).map((c) => String(c.props.content)).join('');
+    return { x: Number(marker.props.x1), labels: labels.map((t) => ({ x: Number(t.props.x[0]), anchor: t.props.font.textAnchor, text: content(t) })) };
+  };
+  const plotRight = () => Math.max(...all('RNSVGLine').filter((l) => l.props.y1 === l.props.y2).map((l) => Number(l.props.x2)));
+
+  it('with room, the label sits on one line right of the marker', async () => {
+    await draw({ fixedEnd: { date: '2024-03-01', label: 'Fixed-rate end 03/2024' } });
+    const { x, labels } = markerAndLabel();
+    expect(labels).toEqual([{ x: x + 4, anchor: 'start', text: 'Fixed-rate end 03/2024' }]);
+    expect(plotRight()).toBe(300 - 12);
+  });
+
+  it('with less room, the date moves to a second line', async () => {
+    await draw({ fixedEnd: { date: '2025-03-01', label: 'Fixed-rate end 03/2025' } });
+    const { x, labels } = markerAndLabel();
+    expect(labels.map((l) => l.text)).toEqual(['Fixed-rate end', '03/2025']);
+    expect(labels.every((l) => l.x === x + 4 && l.anchor === 'start')).toBe(true);
+    // Both lines fit between the marker and the canvas edge.
+    expect(x + 4 + 'Fixed-rate end'.length * 5.6).toBeLessThanOrEqual(300);
+  });
+
+  it('at the right edge, the plot narrows so the label fits right of the marker', async () => {
+    await draw({ fixedEnd: { date: '2025-12-01', label: 'Fixed-rate end 12/2025' } });
+    const { x, labels } = markerAndLabel();
+    expect(labels.map((l) => l.text)).toEqual(['Fixed-rate end', '12/2025']);
+    expect(x).toBe(plotRight());
+    expect(x + 4 + 'Fixed-rate end'.length * 5.6).toBeLessThanOrEqual(300);
   });
 
   // Regression: every month was its own subpath; the dash pattern restarted each time, so the line looked solid.

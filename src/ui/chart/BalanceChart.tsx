@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
@@ -33,10 +33,10 @@ const toYear = (iso: string) => Number(iso.slice(0, 4)) + (Number(iso.slice(5, 7
 export function BalanceChart({ series, width, height = 200, fixedEnd, today, formatMoney, formatDate, accessibilityLabel, estimateLabel }: BalanceChartProps) {
   const { c } = useTheme();
   const [hover, setHover] = useState<number | undefined>();
-  const pad = { l: 44, r: 12, t: 12, b: 26 };
+  /** A tap on the month already shown hides the readout again (on release, unless the finger moved). */
+  const tapToHide = useRef(false);
   const w = Math.max(160, width);
-  const iw = w - pad.l - pad.r;
-  const ih = height - pad.t - pad.b;
+  const ih = height - PAD.t - PAD.b;
 
   const geo = useMemo(() => {
     const all = series.flatMap((s) => s.points);
@@ -45,6 +45,9 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     const x0 = Math.min(...all.map((p) => toYear(p.date))) - 1 / 12;
     // Include the fixed-rate end even when the loan is paid off before it (§6.5 reference case).
     const x1 = Math.max(...all.map((p) => toYear(p.date)), fixedEnd ? toYear(fixedEnd.date) : -Infinity);
+    const { r, labelLines } = fixedEndLayout(fixedEnd, x0, x1, w);
+    const pad = { ...PAD, r };
+    const iw = w - pad.l - pad.r;
     const yMax = Math.max(...all.map((p) => p.balance), ...series.map((s) => s.opening ?? 0), 1);
     const step = niceStep(yMax / 4);
     const top = Math.ceil(yMax / step) * step;
@@ -61,11 +64,11 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     let first = Math.ceil(x0);
     while (sx(first) - sx(x0) < 56) first++;
     for (let y = first; y <= Math.floor(x1); y += every) xTicks.push(y);
-    return { x0, x1, sx, sy, yTicks, xTicks, top, start };
-  }, [series, fixedEnd, iw, ih, pad.l, pad.t]);
+    return { x0, x1, sx, sy, yTicks, xTicks, top, start, pad, labelLines };
+  }, [series, fixedEnd, w, ih]);
 
   if (!geo) return null;
-  const { sx, sy } = geo;
+  const { sx, sy, pad } = geo;
 
   const paths = series.map((s) => {
     const first = s.points[0];
@@ -86,8 +89,7 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     return { s, solid, dotted };
   });
 
-  const onMove = (e: GestureResponderEvent) => {
-    const x = e.nativeEvent.locationX;
+  const nearest = (x: number) => {
     const longest = series.reduce((a, b) => (b.points.length > a.points.length ? b : a), series[0]!);
     let best = 0;
     let dist = Infinity;
@@ -98,7 +100,16 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
         best = i;
       }
     });
-    setHover(best);
+    return best;
+  };
+  const onMove = (e: GestureResponderEvent) => {
+    tapToHide.current = false;
+    setHover(nearest(e.nativeEvent.locationX));
+  };
+  const onGrant = (e: GestureResponderEvent) => {
+    const i = nearest(e.nativeEvent.locationX);
+    tapToHide.current = i === hover;
+    setHover(i);
   };
 
   const hoverDate = hover !== undefined ? series.reduce((a, b) => (b.points.length > a.points.length ? b : a), series[0]!).points[hover]?.date : undefined;
@@ -108,9 +119,10 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
       <View
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
-        onResponderGrant={onMove}
+        onResponderGrant={onGrant}
         onResponderMove={onMove}
-        onResponderRelease={() => setTimeout(() => setHover(undefined), 1500)}
+        // The readout stays after the finger lifts; tapping the same month again hides it.
+        onResponderRelease={() => tapToHide.current && setHover(undefined)}
         {...({ onMouseMove: (e: { nativeEvent: { offsetX: number } }) => onMove({ nativeEvent: { locationX: e.nativeEvent.offsetX } } as never), onMouseLeave: () => setHover(undefined) } as object)}>
         <Svg width={w} height={height}>
           {geo.yTicks.map((y) => (
@@ -129,11 +141,12 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
               {String(x)}
             </SvgText>
           ))}
-          {fixedEnd ? <FixedEndMarker x={sx(toYear(fixedEnd.date))} label={fixedEnd.label} top={pad.t} bottom={pad.t + ih} right={w - pad.r} color={c.textMuted} /> : null}
+          {fixedEnd ? <FixedEndMarker x={sx(toYear(fixedEnd.date))} lines={geo.labelLines} top={pad.t} bottom={pad.t + ih} color={c.textMuted} /> : null}
           {today && toYear(today.date) >= geo.x0 && toYear(today.date) <= geo.x1 ? (
             <G>
-              <Line x1={sx(toYear(today.date))} x2={sx(toYear(today.date))} y1={pad.t} y2={pad.t + ih} stroke={c.warning} strokeWidth={1} />
-              <SvgText x={sx(toYear(today.date)) + 4} y={pad.t + ih - 4} fontSize={10} fontFamily={systemFont} fill={c.warning}>
+              <Line x1={sx(toYear(today.date))} x2={sx(toYear(today.date))} y1={pad.t} y2={pad.t + ih} stroke={c.chart3} strokeWidth={1.5} />
+              {/* Line in chart3 (never a series in the detail chart, distinct from chart1/chart2); the label keeps text contrast. */}
+              <SvgText x={sx(toYear(today.date)) + 4} y={pad.t + ih - 4} fontSize={10} fontFamily={systemFont} fill={c.textMuted}>
                 {today.label}
               </SvgText>
             </G>
@@ -181,16 +194,38 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
   );
 }
 
-/** Vertical line at the fixed-rate end; the label flips to the inner side when it would not fit on the right. */
-function FixedEndMarker({ x, label, top, bottom, right, color }: { x: number; label: string; top: number; bottom: number; right: number; color: string }) {
-  // Rough width of a 10 px system-font label.
-  const flip = x + 4 + label.length * 5.6 > right;
+const PAD = { l: 44, r: 12, t: 12, b: 26 };
+/** Rough width of one character of a 10 px system-font label. */
+const CHAR_W = 5.6;
+
+/**
+ * The fixed-rate end label always sits right of its marker: on one line if it fits, else with the date on
+ * a second line; if even that does not fit (marker near the right edge), the right padding grows to make room.
+ */
+function fixedEndLayout(fixedEnd: { date: string; label: string } | undefined, x0: number, x1: number, w: number) {
+  if (!fixedEnd) return { r: PAD.r, labelLines: [] as string[] };
+  const f = (toYear(fixedEnd.date) - x0) / Math.max(x1 - x0, 1 / 12);
+  const room = (r: number) => (1 - f) * (w - PAD.l - r) + r - 4;
+  const width = (lines: string[]) => Math.max(...lines.map((l) => l.length)) * CHAR_W;
+  const one = [fixedEnd.label];
+  if (width(one) <= room(PAD.r)) return { r: PAD.r, labelLines: one };
+  const cut = fixedEnd.label.lastIndexOf(' ');
+  const two = cut > 0 ? [fixedEnd.label.slice(0, cut), fixedEnd.label.slice(cut + 1)] : one;
+  // room(r) >= width  ⇔  r >= (width + 4 − (1 − f)(w − l)) / f
+  const r = f > 0 ? Math.max(PAD.r, Math.ceil((width(two) + 4 - (1 - f) * (w - PAD.l)) / f)) : PAD.r;
+  return { r, labelLines: two };
+}
+
+/** Vertical line at the fixed-rate end with its label to the right. */
+function FixedEndMarker({ x, lines, top, bottom, color }: { x: number; lines: string[]; top: number; bottom: number; color: string }) {
   return (
     <G>
       <Line x1={x} x2={x} y1={top} y2={bottom} stroke={color} strokeWidth={1} />
-      <SvgText x={x + (flip ? -4 : 4)} y={top + 10} fontSize={10} fontFamily={systemFont} fill={color} textAnchor={flip ? 'end' : 'start'}>
-        {label}
-      </SvgText>
+      {lines.map((line, i) => (
+        <SvgText key={i} x={x + 4} y={top + 10 + i * 12} fontSize={10} fontFamily={systemFont} fill={color} textAnchor="start">
+          {line}
+        </SvgText>
+      ))}
     </G>
   );
 }
