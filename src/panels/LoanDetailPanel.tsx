@@ -51,7 +51,8 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
   const series: ChartSeries[] = [
     { name: t('schedule.projections.current'), color: 'chart1', opening: Number(loan.params.principal), points: toPoints(current.schedule) },
   ];
-  if (plan) series.push({ name: t('schedule.projections.originalPlan'), color: 'chart2', opening: Number(loan.baseline!.params.principal), points: toPoints(plan.schedule) });
+  // Only when the loan deviates from its plan; an identical line would hide the current one.
+  if (plan && plan.kpis.payoff.totalInterest !== k.payoff.totalInterest) series.push({ name: t('schedule.projections.originalPlan'), color: 'chart2', opening: Number(loan.baseline!.params.principal), points: toPoints(plan.schedule) });
   // Only when the special repayments change something; an identical line would hide the current one.
   if (without && without.kpis.payoff.totalInterest !== k.payoff.totalInterest) series.push({ name: t('schedule.projections.withoutSpecial'), color: 'chart2', opening: Number(loan.params.principal), points: toPoints(without.schedule) });
 
@@ -68,7 +69,7 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
           series={series}
           width={Math.min(width, 960) - space.l * 2 - space.l * 2 - 2}
           fixedEnd={{ date: k.atFixedRateEnd.date, label: t('schedule.fixedEnd', { date: f.monthYear(k.atFixedRateEnd.date) }) }}
-          today={running ? { date: today, label: t('schedule.today') } : undefined}
+          today={{ date: today, label: t('schedule.today') }}
           formatMoney={f.moneyRound}
           formatDate={f.monthYear}
           estimateLabel={t('common.estimate')}

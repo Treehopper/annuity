@@ -1635,10 +1635,10 @@ The effective token set is `palettes[settings.palette][mode]`, where `mode` is `
 
 **Charts** (`react-native-svg`)
 
-- X axis: years; a tick every year, every 2 years if the range is > 12 years, and further apart when the year labels would overlap (narrow screens). Y axis: balance in k€ with 4–5 ticks starting at 0.
+- X axis: starts at the payout month, labelled as such ("06/2024"), then years; a tick every year, every 2 years if the range is > 12 years, and further apart when the year labels would overlap (narrow screens). Y axis: balance in k€ with 4–5 ticks starting at 0.
 - Series colors `chart1`–`chart3`; line width 2; the follow-up part of each line is dotted. Grid lines use `border`.
-- Solid vertical marker at the fixed-rate end (dotted lines only ever mean "estimate"), labelled "Fixed-rate end 06/2034", with a point on each line marking the balance left at that date (none when the loan is already paid off); for active loans, a solid "today" marker.
-- Legend below the chart with series names, plus "··· estimate" only when part of a line is dotted; no information by color alone. The "without special repayments" line is only drawn when the loan has special repayments.
+- Solid vertical marker at the fixed-rate end (dotted lines only ever mean "estimate"), labelled "Fixed-rate end 06/2034", with a point on each line marking the balance left at that date (none when the loan is already paid off); a solid "today" marker whenever today lies within the chart (offers included: an existing loan may be entered as an offer).
+- Legend below the chart with series names, plus "··· estimate" only when part of a line is dotted; no information by color alone. The "without special repayments" and "original plan" lines are only drawn when they differ from the current one (an identical line would hide it).
 - Tap (native) or hover (web) shows a crosshair with the date and each series' balance.
 
 **Accessibility:** Dynamic Type / font scaling up to 200 %, screen-reader labels that read amounts in full ("interest five hundred thirty-one euros fourteen"), touch targets ≥ 44 pt.

@@ -54,9 +54,14 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     const span = Math.ceil(x1) - Math.floor(x0);
     // Every year, every 2nd beyond 12 years, and further apart when the labels (~32 px each) would overlap.
     const every = Math.max(span > 12 ? 2 : 1, Math.ceil((span * 32) / iw));
+    // The axis starts with the payout month ("06.2024"); year labels too close to it are left out.
+    const startYear = Math.floor(x0 + 1e-9);
+    const start = `${startYear}-${String(Math.round((x0 - startYear) * 12) + 1).padStart(2, '0')}-01`;
     const xTicks: number[] = [];
-    for (let y = Math.ceil(x0); y <= Math.floor(x1); y += every) xTicks.push(y);
-    return { x0, x1, sx, sy, yTicks, xTicks, top };
+    let first = Math.ceil(x0);
+    while (sx(first) - sx(x0) < 56) first++;
+    for (let y = first; y <= Math.floor(x1); y += every) xTicks.push(y);
+    return { x0, x1, sx, sy, yTicks, xTicks, top, start };
   }, [series, fixedEnd, iw, ih, pad.l, pad.t]);
 
   if (!geo) return null;
@@ -116,6 +121,9 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
               </SvgText>
             </G>
           ))}
+          <SvgText x={pad.l} y={height - 8} fontSize={10} fontFamily={systemFont} fill={c.textMuted} textAnchor="start" testID="x-start">
+            {formatDate(geo.start)}
+          </SvgText>
           {geo.xTicks.map((x) => (
             <SvgText key={`x${x}`} x={sx(x)} y={height - 8} fontSize={10} fontFamily={systemFont} fill={c.textMuted} textAnchor="middle">
               {String(x)}

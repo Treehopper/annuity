@@ -80,9 +80,11 @@ describe('BalanceChart (§6.15)', () => {
     const long = Array.from({ length: 20 }, (_, i) => ({ date: `${2020 + i}-01-01`, balance: 100000 - i * 5000, estimate: false }));
     await draw({ series: [{ name: 'Long', color: 'chart3', points: long }], width: 600 });
     const years = texts().filter((t) => /20\d\d/.test(t));
-    expect(years.some((t) => t.includes('2020'))).toBe(true);
-    expect(years.some((t) => t.includes('2021'))).toBe(false);
-    expect(years.some((t) => t.includes('2022'))).toBe(true);
+    // Starts with the payout month; 2020 would collide with it.
+    expect(years[0]).toBe('2019-12');
+    expect(years.some((t) => t === '2020')).toBe(false);
+    expect(years.some((t) => t === '2021')).toBe(false);
+    expect(years.some((t) => t === '2022')).toBe(true);
   });
 
   it('touch shows the values of the nearest month for every series, then hides', async () => {
@@ -179,6 +181,12 @@ describe('BalanceChart (§6.15)', () => {
   it('lists "estimate" in the legend only when part of a line is dotted', async () => {
     await draw({ series: [plan], fixedEnd: { date: '2024-12-01', label: 'Fixed-rate end 12/2024' } });
     expect(screen.queryByText('··· estimate')).toBeNull();
+  });
+
+  it('the x axis starts at the payout month, one month before the first payment', async () => {
+    await draw();
+    expect(screen.getByTestId('x-start')).toBeTruthy();
+    expect(texts()).toContain('2023-12');
   });
 
   it('mouse hover on web shows and hides the values', async () => {

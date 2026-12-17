@@ -114,6 +114,23 @@ describe('active loan (§6.5)', () => {
     expect(order.filter((x, i) => order.indexOf(x) === i)).toEqual(['chart', 'unconfirmed-chip', 'this-month', 'fixed-end', 'payoff']);
   });
 
+  // Regression: without deviations the identical plan line hid the current one.
+  it('an active loan on plan has no "original plan" line', async () => {
+    await seed([{ ...refLoan(), specialOverrides: [] }]);
+    await renderDetail();
+    expect(screen.queryByText('Original plan')).toBeNull();
+    expect(screen.getByText('Current')).toBeTruthy();
+  });
+
+  // Regression: offers had no "today" marker, so an existing loan entered as an offer seemed to start today.
+  it.each(['g8', 'b'])('the chart of %s marks today', async (id) => {
+    await renderDetail(id);
+    const chartTexts = screen.container.queryAll((n) => n.type === 'RNSVGTSpan').map((n) => String(n.props.content ?? ''));
+    expect(chartTexts).toContain('today');
+    // …and starts at the payout month.
+    expect(chartTexts).toContain('06/2024');
+  });
+
   it('German: the "this month" card uses German dates and amounts', async () => {
     await i18n.changeLanguage('de');
     try {
