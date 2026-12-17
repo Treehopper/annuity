@@ -76,7 +76,7 @@ describe('new loan (§6.3)', () => {
     // Planned dates: payout on the 1st of next month, first payment a month later (§5.11).
     expect(value('field-payout')).toBe('11/01/2026');
     expect(value('field-first-payment')).toBe('12/01/2026');
-    expect(screen.getByTestId('preview-bar')).toHaveTextContent('Paid off 11/2055* · Fixed-rate end €228,284 · Interest €177,593*');
+    expect(screen.getByTestId('preview-bar')).toHaveTextContent('Projected payoff 11/2055* · Fixed-rate end €228,284 · Interest €177,593*');
   });
 
   it('name follows the lender until edited', async () => {

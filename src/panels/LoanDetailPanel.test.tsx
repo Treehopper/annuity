@@ -87,10 +87,13 @@ describe('active loan (§6.5)', () => {
     const fixed = within(screen.getByTestId('fixed-end'));
     expect(fixed.getByText('End of fixed-rate period · 06/2034')).toBeTruthy();
     expect(fixed.getByLabelText('Remaining balance €0.00')).toBeTruthy();
-    expect(fixed.getByText('Paid off before end: 03/2034')).toBeTruthy();
+    expect(fixed.getByText('Projected to be paid off before the end: 03/2034')).toBeTruthy();
 
     const payoff = within(screen.getByTestId('payoff'));
-    expect(payoff.getByLabelText('Payoff date 03/2034')).toBeTruthy();
+    // Still ahead: a projection that relies on the planned special repayments.
+    expect(payoff.getByText('Projected payoff')).toBeTruthy();
+    expect(payoff.getByLabelText('Projected payoff date 03/2034')).toBeTruthy();
+    expect(payoff.getByTestId('assumes-special')).toHaveTextContent('Assumes every special repayment is made as planned.');
     expect(payoff.getByLabelText('Payments 117')).toBeTruthy();
 
     const delta = within(screen.getByTestId('vs-plan'));
@@ -100,6 +103,15 @@ describe('active loan (§6.5)', () => {
     expect(screen.getByLabelText('Avg. monthly outlay €2,790.28')).toBeTruthy();
     // Paid off within the fixed-rate period: no estimate note.
     expect(screen.queryByText(/^\* Estimate/)).toBeNull();
+  });
+
+  it('the balance chart comes first, above the banners and cards', async () => {
+    await renderDetail();
+    const order = screen
+      .getByTestId('loan-detail')
+      .queryAll((n) => typeof n.type === 'string' && (n.props.accessibilityLabel?.startsWith('Balance:') || ['unconfirmed-chip', 'this-month', 'fixed-end', 'payoff'].includes(n.props.testID)))
+      .map((n) => n.props.testID ?? 'chart');
+    expect(order.filter((x, i) => order.indexOf(x) === i)).toEqual(['chart', 'unconfirmed-chip', 'this-month', 'fixed-end', 'payoff']);
   });
 
   it('German: the "this month" card uses German dates and amounts', async () => {
@@ -206,6 +218,12 @@ describe('active loan (§6.5)', () => {
     expect(screen.getByText('This loan was paid off on 03/01/2034.')).toBeTruthy();
     expect(screen.getByText('Paid off 03/2034')).toBeTruthy();
     expect(screen.queryByTestId('this-month')).toBeNull();
+    // In the past the payoff is a fact.
+    const payoff = within(screen.getByTestId('payoff'));
+    expect(payoff.getByText('Payoff')).toBeTruthy();
+    expect(payoff.getByLabelText('Payoff date 03/2034')).toBeTruthy();
+    expect(payoff.queryByTestId('assumes-special')).toBeNull();
+    expect(within(screen.getByTestId('fixed-end')).getByText('Paid off before end: 03/2034')).toBeTruthy();
 
     let pending = fireEvent.press(screen.getByText('Mark as closed'));
     await screen.findByTestId('confirm-dialog');
@@ -277,15 +295,24 @@ describe('offer (§6.5)', () => {
     expect(screen.queryByText('Original plan')).toBeNull();
   });
 
+  // Regression: without special repayments the identical comparison line hid the current one.
+  it('an offer without special repayments has no comparison line', async () => {
+    await renderDetail('b');
+    expect(screen.queryByText('Without special repayments')).toBeNull();
+    // Nothing to assume about special repayments.
+    expect(screen.queryByTestId('assumes-special')).toBeNull();
+    expect(within(screen.getByTestId('payoff')).getByText('Projected payoff')).toBeTruthy();
+  });
+
   it('marks estimates after the fixed-rate period', async () => {
     await renderDetail('b');
     const payoff = within(screen.getByTestId('payoff'));
     // Golden test G3 (§5.7).
-    expect(payoff.getByLabelText('Payoff date 07/2042*')).toBeTruthy();
+    expect(payoff.getByLabelText('Projected payoff date 07/2042*')).toBeTruthy();
     expect(payoff.getByLabelText('Payments 217*')).toBeTruthy();
     expect(payoff.getByLabelText('Total interest €85,101.79*')).toBeTruthy();
     expect(screen.getByText('* Estimate after the fixed-rate period, assuming 3.08% interest.')).toBeTruthy();
-    expect(within(screen.getByTestId('fixed-end')).queryByText(/Paid off before end/)).toBeNull();
+    expect(within(screen.getByTestId('fixed-end')).queryByText(/paid off before/i)).toBeNull();
   });
 
   it('activating asks first and freezes the plan', async () => {

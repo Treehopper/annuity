@@ -63,9 +63,10 @@ describe('BalanceChart (§6.15)', () => {
 
   it('marks the fixed-rate end and today within range', async () => {
     await draw({ fixedEnd: { date: '2024-12-01', label: '12/2024' }, today: { date: '2024-06-15', label: 'today' } });
-    const lines = all('RNSVGLine').map((l) => l.props);
-    expect(lines.filter((l) => dash(l) === '5,4')).toHaveLength(1);
-    expect(lines.filter((l) => dash(l) === '2,3')).toHaveLength(1);
+    // Grid lines are horizontal; the two markers are vertical and solid (dots only mean "estimate").
+    const vertical = all('RNSVGLine').filter((l) => l.props.x1 === l.props.x2);
+    expect(vertical).toHaveLength(2);
+    expect(vertical.every((l) => !dash(l.props))).toBe(true);
     expect(texts().some((t) => t.includes('12/2024'))).toBe(true);
     expect(texts().some((t) => t.includes('today'))).toBe(true);
   });
@@ -127,7 +128,7 @@ describe('BalanceChart (§6.15)', () => {
   // Regression: paid off before the fixed-rate end, the marker was drawn outside the canvas.
   it('keeps the fixed-rate end marker inside the chart when it is after the last point', async () => {
     await draw({ fixedEnd: { date: '2027-06-01', label: '06/2027' } });
-    const marker = all('RNSVGLine').find((l) => String(l.props.strokeDasharray ?? '') !== '' && l.props.x1 === l.props.x2)!;
+    const marker = all('RNSVGLine').find((l) => l.props.x1 === l.props.x2)!;
     expect(Number(marker.props.x1)).toBeLessThanOrEqual(300 - 12);
   });
 
@@ -172,6 +173,12 @@ describe('BalanceChart (§6.15)', () => {
       .map((t) => Number(t.props.x[0]));
     expect(xs.length).toBeGreaterThan(3);
     xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeGreaterThanOrEqual(32));
+  });
+
+  // Regression: with nothing dotted, "··· estimate" seemed to describe the fixed-rate end marker.
+  it('lists "estimate" in the legend only when part of a line is dotted', async () => {
+    await draw({ series: [plan], fixedEnd: { date: '2024-12-01', label: 'Fixed-rate end 12/2024' } });
+    expect(screen.queryByText('··· estimate')).toBeNull();
   });
 
   it('mouse hover on web shows and hides the values', async () => {

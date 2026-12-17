@@ -50,6 +50,14 @@ export function yearlyOf(loan: Loan, projection: Projection, today: string): Yea
   return p.yearly;
 }
 
+/**
+ * A payoff date is a fact only once it has happened; before that it assumes every remaining
+ * payment and planned special repayment is made as planned. Offers are always projections.
+ */
+export function isProjectedPayoff(loan: Loan, payoffDate: string, today: string): boolean {
+  return loan.status === 'offer' || (loan.status === 'active' && payoffDate >= today);
+}
+
 export function useToday(): string {
   return useAppStore((s) => s.today);
 }

@@ -1159,19 +1159,19 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 │ DummyBank 10y                 3.08 % │
 │ Payment 1,690.28 € + 1,100.00 €      │
 │ Fixed-rate end 06/2034:   0.00 €  ✓  │
-│ Paid off 03/2034           117 mo.   │
+│ Projected payoff 03/2034   117 mo.   │
 ├──────────────────────────────────────┤
 │ ○ OFFER                              │
 │ Bank B 10y                    3.32 % │
 │ Payment 2,781.33 €                   │
 │ Fixed-rate end 06/2034:   0.00 €  ✓  │
-│ Paid off 05/2034           119 mo.   │
+│ Projected payoff 05/2034   119 mo.   │
 ├──────────────────────────────────────┤
 │ ○ OFFER                              │
 │ Bank C 5y                     2.95 % │
 │ Payment 1,621.67 € + 1,100.00 €      │
 │ Fixed-rate end 06/2029: 148,717 €    │
-│ Paid off 07/2034 (est.)    121 mo.   │
+│ Proj. payoff 07/2034 (est.) 121 mo.  │
 ├──────────────────────────────────────┤
 │ [ Compare… ]                         │
 ├──────────────────────────────────────┤
@@ -1227,7 +1227,7 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 - New loans start with a 10-year fixed-rate period and the payment set by amount (300,000 € × (3.5 % + 2 %) / 12 = 1,375.00 €).
 - A new special repayment rule is yearly in January, from the first payment to the end of the fixed-rate period. Its end date follows the fixed-rate end (period or first payment changes) until you set it yourself.
 - Number fields are re-formatted when the language changes while a draft is open.
-- Live preview bar (sticky, bottom): `Paid off 03/2034 · Fixed-rate end 0.00 € · Interest 44,176 €`.
+- Live preview bar (sticky, bottom): `Projected payoff 03/2034 · Fixed-rate end 0.00 € · Interest 44,176 €`.
 - The keyboard is numeric with a locale-aware decimal key. Amounts are formatted on blur.
 - For active loans, the LOAN and MONTHLY PAYMENT sections are locked behind [Edit contract data] (§5.11).
 
@@ -1254,6 +1254,11 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 ┌──────────────────────────────────────┐
 │ ←  DummyBank 10y       ● ACTIVE  ⋮  │
 ├──────────────────────────────────────┤
+│ BALANCE                              │
+│ ┌──────────────────────────────────┐ │
+│ │ ▇▆▅▄▃▂▁ chart        │fixed end  │ │
+│ └──────────────────────────────────┘ │
+│                                      │
 │ THIS MONTH · 01.10.2026              │
 │ ┌──────────────────────────────────┐ │
 │ │ Payment           1,690.28 €     │ │
@@ -1267,7 +1272,8 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 │ END OF FIXED-RATE PERIOD · 06/2034   │
 │ ┌──────────────────────────────────┐ │
 │ │ Remaining balance      0.00 €  ✓ │ │
-│ │ Paid off before end: 03/2034     │ │
+│ │ Projected to be paid off before  │ │
+│ │ the end: 03/2034                 │ │
 │ │ Interest paid     44,252.19 €    │ │
 │ │ Special repaid   127,300.00 €    │ │
 │ └──────────────────────────────────┘ │
@@ -1276,17 +1282,17 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 │  Payoff     03/2034 → 03/2034   ±0   │
 │  Interest          +75.95 €          │
 │                                      │
-│ Balance ▁▂▃▄▅▆▇ chart    │fixed end  │
-│                                      │
 │ [Schedule] [Special rep.] [Scenarios]│
 └──────────────────────────────────────┘
 ```
 
 - ⋮ menu: New loan… · Edit · Duplicate · Notifications… · Mark as active / Revert to offer / Mark as closed / Reopen (per status, §5.11) · Re-baseline · Export CSV · Delete.
+- The balance chart (§6.15) comes first, above every banner and card, so the course of the loan is visible at a glance.
 - With only one loan, the detail is the root screen: the ← back arrow is hidden (§6.2).
-- For offers, the "This month" card and "vs. original plan" are hidden. "Fixed-rate end" and "Payoff" move to the top.
+- For offers, the "This month" card and "vs. original plan" are hidden. "Fixed-rate end" and "Payoff" follow directly below the chart.
 - If the loan is paid off before the fixed-rate end, a ✓ is shown and the text says so (as in the example). This is important for the 5/10-year decision.
-- If there are unconfirmed past special repayments, a chip "⚠ n special repayments to confirm ›" is shown above the "This month" card and opens §6.7.
+- **Projected vs. actual payoff:** a payoff date still ahead (always for offers) is a projection: it assumes every remaining payment and planned special repayment is made as planned. Overview, detail and preview then say "Projected payoff" ("Voraussichtlich getilgt"), and the detail adds "Assumes every special repayment is made as planned." when the loan has special repayment rules. Only a payoff in the past reads "Paid off".
+- If there are unconfirmed past special repayments, a chip "⚠ n special repayments to confirm ›" is shown below the chart, above the "This month" card, and opens §6.7.
 - Once the payoff date has passed, a banner offers "Mark as closed".
 
 ### 6.6 Amortization schedule
@@ -1631,8 +1637,8 @@ The effective token set is `palettes[settings.palette][mode]`, where `mode` is `
 
 - X axis: years; a tick every year, every 2 years if the range is > 12 years, and further apart when the year labels would overlap (narrow screens). Y axis: balance in k€ with 4–5 ticks starting at 0.
 - Series colors `chart1`–`chart3`; line width 2; the follow-up part of each line is dotted. Grid lines use `border`.
-- Vertical dashed marker at the fixed-rate end, labelled "Fixed-rate end 06/2034", with a point on each line marking the balance left at that date (none when the loan is already paid off); for active loans, a "today" marker.
-- Legend below the chart with series names; no information by color alone.
+- Solid vertical marker at the fixed-rate end (dotted lines only ever mean "estimate"), labelled "Fixed-rate end 06/2034", with a point on each line marking the balance left at that date (none when the loan is already paid off); for active loans, a solid "today" marker.
+- Legend below the chart with series names, plus "··· estimate" only when part of a line is dotted; no information by color alone. The "without special repayments" line is only drawn when the loan has special repayments.
 - Tap (native) or hover (web) shows a crosshair with the date and each series' balance.
 
 **Accessibility:** Dynamic Type / font scaling up to 200 %, screen-reader labels that read amounts in full ("interest five hundred thirty-one euros fourteen"), touch targets ≥ 44 pt.

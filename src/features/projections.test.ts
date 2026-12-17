@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { useAppStore } from '@/store/appStore';
 import { loanFixture } from '@/test-utils/dataStoreContract';
 
-import { project, useLoan, useOverview, useProjection, useToday, yearlyOf } from './projections';
+import { isProjectedPayoff, project, useLoan, useOverview, useProjection, useToday, yearlyOf } from './projections';
 
 jest.mock('@/composition', () => ({ getCore: () => ({}) }));
 
@@ -56,6 +56,16 @@ describe('project', () => {
     expect(yearlyOf(l, 'current', TODAY)).toBe(y);
     expect(y[0]!.year).toBe(2024);
   });
+});
+
+it.each([
+  ['offer', '2020-01-01', true],
+  ['active', '2034-03-01', true],
+  ['active', '2026-10-01', true],
+  ['active', '2026-09-01', false],
+  ['closed', '2034-03-01', false],
+] as const)('a %s loan paid off %s is a projection: %s', (status, date, expected) => {
+  expect(isProjectedPayoff({ ...loanFixture('a'), status }, date, '2026-10-01')).toBe(expected);
 });
 
 describe('hooks over the store', () => {

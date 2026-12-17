@@ -59,7 +59,7 @@ describe('LoanListPanel (§6.2)', () => {
     expect(g8.getByText('Payment €1,690.28 + €1,100.00')).toBeTruthy();
     expect(g8.getByText('Fixed-rate end 06/2034:')).toBeTruthy();
     expect(g8.getByText(/€0 ✓/)).toBeTruthy();
-    expect(g8.getByText('Paid off 03/2034')).toBeTruthy();
+    expect(g8.getByText('Projected payoff 03/2034')).toBeTruthy();
     expect(g8.getByText('117 mo.')).toBeTruthy();
 
     const b = card('Bank B 10y');
@@ -69,7 +69,7 @@ describe('LoanListPanel (§6.2)', () => {
     expect(b.queryByText(/✓/)).toBeNull();
     // Golden test G3 (§5.7).
     expect(b.getByText('€143,660')).toBeTruthy();
-    expect(b.getByText('Paid off 07/2042 (est.)')).toBeTruthy();
+    expect(b.getByText('Projected payoff 07/2042 (est.)')).toBeTruthy();
     expect(b.getByText('217 mo.')).toBeTruthy();
   });
 

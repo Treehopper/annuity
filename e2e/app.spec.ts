@@ -17,7 +17,7 @@ test('first loan: create, key figures, persistence and single-loan start (A1, A5
   await expect(page).toHaveURL(/\/loan\/[0-9a-f-]{36}$/);
   // Golden test G2 values (bank mode).
   await expect(vis(page, 'fixed-end')).toContainText('€0.00');
-  await expect(vis(page, 'fixed-end')).toContainText('Paid off before end: 03/2034');
+  await expect(vis(page, 'fixed-end')).toContainText('Projected to be paid off before the end: 03/2034');
   await expect(vis(page, 'payoff')).toContainText('€44,176.24');
   await expect(vis(page, 'payoff')).toContainText('€127,600.00');
 

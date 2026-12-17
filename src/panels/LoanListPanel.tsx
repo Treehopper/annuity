@@ -5,7 +5,7 @@ import { FlatList, Pressable, View } from 'react-native';
 
 import { useFormat } from '@/features/format';
 import { specialSummary } from '@/features/outlay';
-import { useOverview } from '@/features/projections';
+import { isProjectedPayoff, useOverview, useToday } from '@/features/projections';
 import { useAppStore } from '@/store/appStore';
 import { Button, Card, Chip, IconButton, StatusBadge, Text } from '@/ui/components';
 import { usePanelChrome } from '@/ui/layout/chrome';
@@ -157,6 +157,7 @@ function LoanCard({
   const f = useFormat();
   const { c } = useTheme();
   const { loan, kpis } = item;
+  const projected = isProjectedPayoff(loan, kpis.payoff.date, useToday());
   const special = specialSummary(kpis, f, t);
   const fe = kpis.atFixedRateEnd;
   const em = (k: SortKey) => sortKey === k;
@@ -191,7 +192,7 @@ function LoanCard({
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}>
           <Text variant="muted" bold={em('payoffDate')} italic={kpis.payoff.isEstimate}>
-            {t(kpis.payoff.isEstimate ? 'overview.paidOffEst' : 'overview.paidOff', { date: f.monthYear(kpis.payoff.date) })}
+            {t(kpis.payoff.isEstimate ? 'overview.paidOffEst' : projected ? 'overview.payoffProjected' : 'overview.paidOff', { date: f.monthYear(kpis.payoff.date) })}
           </Text>
           <Text variant="muted">{t('common.months', { count: kpis.payoff.payments })}</Text>
         </View>

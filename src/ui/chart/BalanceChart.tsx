@@ -124,7 +124,7 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
           {fixedEnd ? <FixedEndMarker x={sx(toYear(fixedEnd.date))} label={fixedEnd.label} top={pad.t} bottom={pad.t + ih} right={w - pad.r} color={c.textMuted} /> : null}
           {today && toYear(today.date) >= geo.x0 && toYear(today.date) <= geo.x1 ? (
             <G>
-              <Line x1={sx(toYear(today.date))} x2={sx(toYear(today.date))} y1={pad.t} y2={pad.t + ih} stroke={c.warning} strokeWidth={1.5} strokeDasharray="2,3" />
+              <Line x1={sx(toYear(today.date))} x2={sx(toYear(today.date))} y1={pad.t} y2={pad.t + ih} stroke={c.warning} strokeWidth={1} />
               <SvgText x={sx(toYear(today.date)) + 4} y={pad.t + ih - 4} fontSize={10} fontFamily={systemFont} fill={c.warning}>
                 {today.label}
               </SvgText>
@@ -166,19 +166,20 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
             <Text variant="small">{s.name}</Text>
           </View>
         ))}
-        <Text variant="small">{`··· ${estimateLabel}`}</Text>
+        {/* Only when something is drawn dotted; marker lines are solid so dots always mean "estimate". */}
+        {paths.some((p) => p.dotted) ? <Text variant="small">{`··· ${estimateLabel}`}</Text> : null}
       </View>
     </View>
   );
 }
 
-/** Dashed vertical line at the fixed-rate end; the label flips to the inner side when it would not fit on the right. */
+/** Vertical line at the fixed-rate end; the label flips to the inner side when it would not fit on the right. */
 function FixedEndMarker({ x, label, top, bottom, right, color }: { x: number; label: string; top: number; bottom: number; right: number; color: string }) {
   // Rough width of a 10 px system-font label.
   const flip = x + 4 + label.length * 5.6 > right;
   return (
     <G>
-      <Line x1={x} x2={x} y1={top} y2={bottom} stroke={color} strokeWidth={1.5} strokeDasharray="5,4" />
+      <Line x1={x} x2={x} y1={top} y2={bottom} stroke={color} strokeWidth={1} />
       <SvgText x={x + (flip ? -4 : 4)} y={top + 10} fontSize={10} fontFamily={systemFont} fill={color} textAnchor={flip ? 'end' : 'start'}>
         {label}
       </SvgText>

@@ -6,7 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { useFormat, type Formatter } from '@/features/format';
 import { outlayBreakdown as describeOutlay } from '@/features/outlay';
-import { useLoan, useProjection, useToday } from '@/features/projections';
+import { isProjectedPayoff, useLoan, useProjection, useToday } from '@/features/projections';
 import { useAppStore } from '@/store/appStore';
 import { Banner, Button, Card, Icon, SectionTitle, Text, ValueRow } from '@/ui/components';
 import { BalanceChart, type ChartSeries } from '@/ui/chart/BalanceChart';
@@ -45,20 +45,37 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
   const running = loan.status !== 'offer';
   const paidOff = k.payoff.date < today && k.payoff.payments > 0;
   const twoCol = width >= 720;
+  const projected = isProjectedPayoff(loan, k.payoff.date, today);
+  const assumesSpecial = projected && loan.specialRules.length > 0;
 
   const series: ChartSeries[] = [
     { name: t('schedule.projections.current'), color: 'chart1', opening: Number(loan.params.principal), points: toPoints(current.schedule) },
   ];
   if (plan) series.push({ name: t('schedule.projections.originalPlan'), color: 'chart2', opening: Number(loan.baseline!.params.principal), points: toPoints(plan.schedule) });
-  if (without) series.push({ name: t('schedule.projections.withoutSpecial'), color: 'chart2', opening: Number(loan.params.principal), points: toPoints(without.schedule) });
+  // Only when the special repayments change something; an identical line would hide the current one.
+  if (without && without.kpis.payoff.totalInterest !== k.payoff.totalInterest) series.push({ name: t('schedule.projections.withoutSpecial'), color: 'chart2', opening: Number(loan.params.principal), points: toPoints(without.schedule) });
 
   const cards = [
-    <FixedEndCard key="fixed" kpis={k} f={f} />,
-    <PayoffCard key="payoff" kpis={k} f={f} rate={loan.followUp.rate} />,
+    <FixedEndCard key="fixed" kpis={k} f={f} projected={projected} />,
+    <PayoffCard key="payoff" kpis={k} f={f} rate={loan.followUp.rate} projected={projected} assumesSpecial={assumesSpecial} />,
   ];
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.l, gap: space.m, paddingBottom: space.xxl, maxWidth: 960, width: '100%', alignSelf: 'center' }} testID="loan-detail">
+      <SectionTitle>{t('detail.balanceChart')}</SectionTitle>
+      <Card>
+        <BalanceChart
+          series={series}
+          width={Math.min(width, 960) - space.l * 2 - space.l * 2 - 2}
+          fixedEnd={{ date: k.atFixedRateEnd.date, label: t('schedule.fixedEnd', { date: f.monthYear(k.atFixedRateEnd.date) }) }}
+          today={running ? { date: today, label: t('schedule.today') } : undefined}
+          formatMoney={f.moneyRound}
+          formatDate={f.monthYear}
+          estimateLabel={t('common.estimate')}
+          accessibilityLabel={`${t('detail.balanceChart')}: ${f.money(loan.params.principal)} → ${f.monthYear(k.payoff.date)}`}
+        />
+      </Card>
+
       {loan.status === 'active' && k.unconfirmedSpecials > 0 ? (
         <Pressable accessibilityRole="button" onPress={() => onOpenSchedule(loan.id, today)} testID="unconfirmed-chip">
           <Banner icon="warning-outline" tone="warning" text={`${t('detail.toConfirm', { count: k.unconfirmedSpecials })} ›`} />
@@ -107,20 +124,6 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
         <ValueRow label={t('detail.equivRepayment')} value={f.percent(k.initialRepaymentRate)} />
         <ValueRow label={t('edit.rate')} value={f.percent(loan.params.nominalRate)} />
         <ValueRow label={t('edit.principal')} value={f.money(loan.params.principal)} />
-      </Card>
-
-      <SectionTitle>{t('detail.balanceChart')}</SectionTitle>
-      <Card>
-        <BalanceChart
-          series={series}
-          width={Math.min(width, 960) - space.l * 2 - space.l * 2 - 2}
-          fixedEnd={{ date: k.atFixedRateEnd.date, label: t('schedule.fixedEnd', { date: f.monthYear(k.atFixedRateEnd.date) }) }}
-          today={running ? { date: today, label: t('schedule.today') } : undefined}
-          formatMoney={f.moneyRound}
-          formatDate={f.monthYear}
-          estimateLabel={t('common.estimate')}
-          accessibilityLabel={`${t('detail.balanceChart')}: ${f.money(loan.params.principal)} → ${f.monthYear(k.payoff.date)}`}
-        />
       </Card>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s }}>
@@ -174,7 +177,7 @@ function ThisMonthCard({ kpis, f }: { kpis: LoanKpis; f: Formatter }) {
   );
 }
 
-function FixedEndCard({ kpis, f }: { kpis: LoanKpis; f: Formatter }) {
+function FixedEndCard({ kpis, f, projected }: { kpis: LoanKpis; f: Formatter; projected: boolean }) {
   const { t } = useTranslation();
   const { c } = useTheme();
   const fe = kpis.atFixedRateEnd;
@@ -190,7 +193,7 @@ function FixedEndCard({ kpis, f }: { kpis: LoanKpis; f: Formatter }) {
           icon={fe.paidOffBeforeEnd ? <Icon name="checkmark-circle" color={c.positive} /> : undefined}
         />
         {fe.paidOffBeforeEnd ? (
-          <Text color="positive">{t('detail.paidOffBefore', { date: f.monthYear(kpis.payoff.date) })}</Text>
+          <Text color="positive">{t(projected ? 'detail.paidOffBeforeProjected' : 'detail.paidOffBefore', { date: f.monthYear(kpis.payoff.date) })}</Text>
         ) : null}
         <ValueRow label={t('detail.interestPaid')} value={f.money(fe.interestPaid)} />
         <ValueRow label={t('detail.principalPaid')} value={f.money(fe.regularPrincipalPaid)} />
@@ -201,18 +204,23 @@ function FixedEndCard({ kpis, f }: { kpis: LoanKpis; f: Formatter }) {
   );
 }
 
-function PayoffCard({ kpis, f, rate }: { kpis: LoanKpis; f: Formatter; rate: string }) {
+function PayoffCard({ kpis, f, rate, projected, assumesSpecial }: { kpis: LoanKpis; f: Formatter; rate: string; projected: boolean; assumesSpecial: boolean }) {
   const { t } = useTranslation();
   const p = kpis.payoff;
   const est = p.isEstimate ? '*' : '';
   return (
     <View testID="payoff">
-      <SectionTitle>{t('detail.payoff')}</SectionTitle>
+      <SectionTitle>{t(projected ? 'detail.payoffProjected' : 'detail.payoff')}</SectionTitle>
       <Card accessibilityHint={p.isEstimate ? t('detail.estimateNote', { rate: f.percent(rate) }) : undefined}>
-        <ValueRow label={t('detail.payoffDate')} value={f.monthYear(p.date) + est} emphasis italic={p.isEstimate} color={p.isEstimate ? 'warning' : 'text'} />
+        <ValueRow label={t(projected ? 'detail.payoffDateProjected' : 'detail.payoffDate')} value={f.monthYear(p.date) + est} emphasis italic={p.isEstimate} color={p.isEstimate ? 'warning' : 'text'} />
         <ValueRow label={t('detail.payments')} value={f.integer(p.payments) + est} italic={p.isEstimate} />
         <ValueRow label={t('detail.totalInterest')} value={f.money(p.totalInterest) + est} italic={p.isEstimate} />
         <ValueRow label={t('detail.totalSpecial')} value={f.money(p.totalSpecial) + est} italic={p.isEstimate} />
+        {assumesSpecial ? (
+          <Text variant="small" testID="assumes-special">
+            {t('detail.assumesSpecial')}
+          </Text>
+        ) : null}
       </Card>
     </View>
   );

@@ -73,7 +73,7 @@ describe.each(WIDTHS)('panels at %ipx (§4.12 rule 10)', (width) => {
     expect(screen.getByText('This month · 10/01/2026')).toBeTruthy();
     expect(screen.getAllByText('€570.21').length).toBeGreaterThan(0);
     expect(screen.getByText('€219,939.51')).toBeTruthy();
-    expect(screen.getByText('Paid off before end: 03/2034')).toBeTruthy();
+    expect(screen.getByText('Projected to be paid off before the end: 03/2034')).toBeTruthy();
     expect(screen.getByText('+€75.95')).toBeTruthy();
     expect(screen.getByText('28 special repayments to confirm ›')).toBeTruthy();
   });
