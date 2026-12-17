@@ -11,7 +11,7 @@ import { Button, Card, Chip, IconButton, StatusBadge, Text } from '@/ui/componen
 import { usePanelChrome } from '@/ui/layout/chrome';
 import { AdaptiveSheet, askConfirm, Menu } from '@/ui/overlays';
 import { useTheme } from '@/ui/theme/useTheme';
-import { radius, space } from '@/ui/theme/tokens';
+import { radius, space, touch } from '@/ui/theme/tokens';
 
 const FILTERS: OverviewFilter[] = ['all', 'offer', 'active', 'closed'];
 
@@ -20,7 +20,7 @@ export interface LoanListPanelProps {
   onSelectLoan(id: string): void;
   onCreateLoan(): void;
   onDuplicated?(id: string): void;
-  onDeleted?(): void;
+  onDeleted?(id: string): void;
 }
 
 /** Overview (§6.2). */
@@ -108,8 +108,9 @@ export function LoanListPanel({ selectedId, onSelectLoan, onCreateLoan, onDuplic
                 destructive: true,
               });
               if (ok) {
-                await useAppStore.getState().deleteLoan(item.loan.id);
-                onDeleted?.();
+                // Undo returns to the screen shown before the delete (§6.2).
+                await useAppStore.getState().deleteLoan(item.loan.id, selectedId ? `/loan/${selectedId}` : '/');
+                onDeleted?.(item.loan.id);
               }
             }}
           />
@@ -160,19 +161,13 @@ function LoanCard({
   const fe = kpis.atFixedRateEnd;
   const em = (k: SortKey) => sortKey === k;
   return (
+    // The ⋯ menu is a sibling over the card, not nested in its button (nested controls are not reachable for screen readers).
+    <View>
     <Pressable accessibilityRole="button" onPress={onPress} testID={`loan-card-${loan.name}`} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
       <Card style={selected ? { borderColor: c.primary, borderWidth: 2 } : undefined}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: -space.s }}>
           <StatusBadge status={loan.status} label={t(`status.${loan.status}`)} />
-          <Menu
-            label={t('common.more')}
-            icon="ellipsis-horizontal"
-            testID={`card-menu-${loan.name}`}
-            actions={[
-              { key: 'duplicate', label: t('overview.duplicate'), onPress: onDuplicate },
-              { key: 'delete', label: t('common.delete'), onPress: onDelete, destructive: true },
-            ]}
-          />
+          <View style={{ width: touch, height: touch }} />
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}>
           <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>
@@ -209,5 +204,18 @@ function LoanCard({
         {em('monthlyOutlay') ? <Text variant="muted">{t('overview.outlay', { amount: f.money(kpis.monthlyOutlay) })}</Text> : null}
       </Card>
     </Pressable>
+    {/* Over the header-row placeholder: Card padding (space.l) + border (1, selected 2), row margin −space.s. */}
+    <View style={{ position: 'absolute', top: space.l - space.s + (selected ? 2 : 1), right: space.l + (selected ? 2 : 1) }}>
+      <Menu
+        label={t('common.more')}
+        icon="ellipsis-horizontal"
+        testID={`card-menu-${loan.name}`}
+        actions={[
+          { key: 'duplicate', label: t('overview.duplicate'), onPress: onDuplicate },
+          { key: 'delete', label: t('common.delete'), onPress: onDelete, destructive: true },
+        ]}
+      />
+    </View>
+    </View>
   );
 }

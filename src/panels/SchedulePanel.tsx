@@ -59,7 +59,8 @@ export function SchedulePanel({ loanId, granularity, projection, date, onChangeV
       const years = yearlyOf(loan, effectiveProjection, today);
       years.forEach((row, i) => {
         items.push({ type: 'year', row });
-        if (row.part === 'fixed' && years[i + 1]?.part === 'followUp') items.push({ type: 'divider', label: t('schedule.fixedEnd', { date: f.monthYear(fixedEnd.date) }) });
+        // The phase changes within a year (split rows) or, for a fixed period ending in December, between years.
+        if (!row.isEstimate && years[i + 1]?.isEstimate) items.push({ type: 'divider', label: t('schedule.fixedEnd', { date: f.monthYear(fixedEnd.date) }) });
       });
     }
     if (fixedEnd.paidOffBeforeEnd) items.push({ type: 'divider', label: t('schedule.fixedEnd', { date: f.monthYear(fixedEnd.date) }), paidOffBefore: true });

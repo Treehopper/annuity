@@ -1,54 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+import { bankB, createLoan, dummyBank, heading, isCompact, start, vis } from './helpers';
 
 /**
  * App flows on the exported web build (README §7.1), on an iPhone (WebKit, compact layout)
  * and a desktop browser (expanded two-pane layout).
  */
-
-/** Stack screens below the top one stay in the DOM; only consider what is visible. */
-const vis = (page: Page, testId: string) => page.getByTestId(testId).filter({ visible: true });
-const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
-
-async function start(page: Page) {
-  await page.goto('./');
-  await page.getByTestId('accept-disclaimer').click();
-  await expect(page.getByTestId('empty-state')).toBeVisible();
-}
-
-interface LoanInput {
-  name: string;
-  principal?: string;
-  rate: string;
-  mode?: 'term' | 'initialRepayment';
-  value: string;
-  special?: string;
-  fixed?: '60' | '120';
-}
-
-async function createLoan(page: Page, l: LoanInput) {
-  await page.getByTestId('field-name').fill(l.name);
-  await page.getByTestId('field-principal').fill(l.principal ?? '280000');
-  await page.getByTestId('field-rate').fill(l.rate);
-  await page.getByTestId(`fixed-${l.fixed ?? '120'}`).click();
-  await page.getByTestId('field-payout').fill('2024-06-15');
-  await page.getByTestId('field-first-payment').fill('2024-07-01');
-  if (l.mode === 'term') {
-    await page.getByTestId('payment-mode-term').click();
-    await page.getByTestId('field-term').fill(l.value);
-  } else {
-    await page.getByTestId('payment-mode-initialRepayment').click();
-    await page.getByTestId('field-initial-repayment').fill(l.value);
-  }
-  if (l.special) {
-    await page.getByTestId('add-rule').click();
-    await page.getByTestId('rule-0-frequency-monthly').click();
-    await page.getByTestId('rule-0-amount').fill(l.special);
-  }
-  await page.getByTestId('edit-save').click();
-}
-
-const dummyBank: LoanInput = { name: 'DummyBank 10y', rate: '3.08', mode: 'term', value: '18', special: '1100' };
-const bankB: LoanInput = { name: 'Bank B 10y', rate: '3.32', value: '8.6' };
 
 test('first loan: create, key figures, persistence and single-loan start (A1, A5, A8)', async ({ page }) => {
   await start(page);
@@ -82,7 +39,7 @@ test('second loan, overview sorting and schedule (B1, A8, §6.6)', async ({ page
   await expect(vis(page, 'payoff')).toContainText('€48,640.37'); // G5
 
   // The overview is the root again.
-  if (await vis(page, 'header-back').count()) await vis(page, 'header-back').click();
+  if (isCompact()) await vis(page, 'header-back').click();
   const cards = page.locator('[data-testid^="loan-card-"]').filter({ visible: true });
   await expect(cards).toHaveCount(2);
   await page.getByTestId('sort-button').click();
@@ -108,7 +65,7 @@ test('activate a loan: this-month card and original plan (C1, C4)', async ({ pag
   await vis(page, 'header-menu').click();
   await page.getByTestId('menu-activate').click();
   await page.getByTestId('confirm-ok').click();
-  await expect(page.getByText('Active', { exact: true })).toBeVisible();
+  await expect(page.locator('[aria-label="Active"]').filter({ visible: true })).toBeVisible();
   await expect(vis(page, 'this-month')).toBeVisible();
   await expect(vis(page, 'vs-plan')).toBeVisible();
   await expect(vis(page, 'unconfirmed-chip')).toBeVisible();
@@ -121,7 +78,7 @@ test('German language, theme and appearance (D4, D5, D6)', async ({ page }) => {
   await expect(page.getByTestId('tab-loans')).toContainText('Darlehen');
   await expect(vis(page, 'settings')).toBeVisible();
   // Compact: theme is a sub-page; two-pane: it is already shown next to the list.
-  if (!(await vis(page, 'theme-panel').count())) await vis(page, 'open-theme').click();
+  if (isCompact()) await vis(page, 'open-theme').click();
   await page.getByTestId('palette-solarized').click();
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(253, 246, 227)');
   await page.getByTestId('tab-loans').click();

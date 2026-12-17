@@ -25,7 +25,7 @@ export default function OverviewRoute() {
     );
   return (
     <PanelHost variant={cls === 'compact' ? 'stack' : 'pane'}>
-      <LoanListPanel onSelectLoan={nav.selectLoan} onCreateLoan={nav.createLoan} onDuplicated={nav.selectLoan} onDeleted={nav.afterDelete} />
+      <LoanListPanel onSelectLoan={nav.selectLoan} onCreateLoan={nav.createLoan} onDuplicated={nav.selectLoan} onDeleted={() => nav.afterDelete()} />
     </PanelHost>
   );
 }

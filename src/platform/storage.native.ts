@@ -14,17 +14,37 @@ CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | undefined;
 function db() {
-  dbPromise ??= (async () => {
-    const d = await SQLite.openDatabaseAsync('annuity-loan-planner.db');
-    await d.execAsync('PRAGMA journal_mode = WAL;' + SCHEMA);
-    return d;
-  })();
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const d = await SQLite.openDatabaseAsync('annuity-loan-planner.db');
+      await d.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;' + SCHEMA);
+      return d;
+    })();
+    // A failed open is retried on next use.
+    dbPromise.catch(() => (dbPromise = undefined));
+  }
   return dbPromise;
+}
+
+/**
+ * Exclusive transactions use their own connection, and a concurrent write on another
+ * connection fails with "database is locked". Top-level transactions and writes therefore
+ * run one after another.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function serialized<T>(run: () => Promise<T>): Promise<T> {
+  const next = queue.then(run, run);
+  queue = next.catch(() => undefined);
+  return next;
 }
 
 type Row = { json: string };
 
 function storeOn(get: () => Promise<SQLite.SQLiteDatabase>, inTx: boolean): DataStore {
+  const write = async (sql: string, ...params: SQLite.SQLiteBindValue[]) => {
+    const run = async () => void (await (await get()).runAsync(sql, ...params));
+    return inTx ? run() : serialized(run);
+  };
   const store: DataStore = {
     loans: {
       async list() {
@@ -35,17 +55,8 @@ function storeOn(get: () => Promise<SQLite.SQLiteDatabase>, inTx: boolean): Data
         const r = await (await get()).getFirstAsync<Row>('SELECT json FROM loans WHERE id = ?', id);
         return r ? (JSON.parse(r.json) as Loan) : undefined;
       },
-      async save(loan) {
-        await (await get()).runAsync(
-          'INSERT OR REPLACE INTO loans (id, json, updated_at) VALUES (?, ?, ?)',
-          loan.id,
-          JSON.stringify(loan),
-          loan.updatedAt,
-        );
-      },
-      async delete(id) {
-        await (await get()).runAsync('DELETE FROM loans WHERE id = ?', id);
-      },
+      save: (loan) => write('INSERT OR REPLACE INTO loans (id, json, updated_at) VALUES (?, ?, ?)', loan.id, JSON.stringify(loan), loan.updatedAt),
+      delete: (id) => write('DELETE FROM loans WHERE id = ?', id),
       async listChanges(since) {
         const rows = await (await get()).getAllAsync<Row>('SELECT json FROM loans WHERE updated_at > ?', since);
         return rows.map((r) => JSON.parse(r.json) as Loan);
@@ -56,27 +67,25 @@ function storeOn(get: () => Promise<SQLite.SQLiteDatabase>, inTx: boolean): Data
         const r = await (await get()).getFirstAsync<Row>('SELECT json FROM settings WHERE id = 1');
         return r ? (JSON.parse(r.json) as Settings) : undefined;
       },
-      async save(s) {
-        await (await get()).runAsync('INSERT OR REPLACE INTO settings (id, json) VALUES (1, ?)', JSON.stringify(s));
-      },
+      save: (s) => write('INSERT OR REPLACE INTO settings (id, json) VALUES (1, ?)', JSON.stringify(s)),
     },
     meta: {
       async get(key) {
         const r = await (await get()).getFirstAsync<{ value: string }>('SELECT value FROM meta WHERE key = ?', key);
         return r?.value;
       },
-      async set(key, value) {
-        await (await get()).runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value);
-      },
+      set: (key, value) => write('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value),
     },
     async transaction(fn) {
       if (inTx) return fn(store);
-      const d = await get();
-      let result: Awaited<ReturnType<typeof fn>> | undefined;
-      await d.withExclusiveTransactionAsync(async (tx) => {
-        result = await fn(storeOn(async () => tx, true));
+      return serialized(async () => {
+        const d = await get();
+        let result: Awaited<ReturnType<typeof fn>> | undefined;
+        await d.withExclusiveTransactionAsync(async (tx) => {
+          result = await fn(storeOn(async () => tx, true));
+        });
+        return result as Awaited<ReturnType<typeof fn>>;
       });
-      return result as Awaited<ReturnType<typeof fn>>;
     },
   };
   return store;

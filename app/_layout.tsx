@@ -1,4 +1,4 @@
-import { Slot } from 'expo-router';
+import { Slot, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -83,7 +83,11 @@ function Shell() {
         <Snackbar
           message={t('overview.deleted', { name: lastDeleted.name })}
           actionLabel={t('common.undo')}
-          onAction={() => void useAppStore.getState().undoDelete()}
+          onAction={async () => {
+            const { undoHref, undoDelete } = useAppStore.getState();
+            await undoDelete();
+            if (undoHref) router.replace(undoHref as never);
+          }}
           onTimeout={() => useAppStore.getState().dismissUndo()}
         />
       ) : null}

@@ -83,7 +83,7 @@ export function formFromLoan(loan: Loan, lang: AppLanguage): LoanForm {
     firstPaymentTouched: p.firstPaymentDate !== defaultFirstPaymentDate(p.payoutDate),
     mode: pay.mode,
     initialRepayment: pay.mode === 'initialRepayment' ? f.percentInput(pay.initialRepaymentRate) : '2',
-    termYears: pay.mode === 'term' ? f.percentInput(String(pay.termMonths / 12 / 100)) : '25',
+    termYears: pay.mode === 'term' ? f.decimalInput(pay.termMonths / 12) : '25',
     amount: pay.mode === 'fixedAmount' ? f.moneyInput(pay.amount) : '',
     rules: loan.specialRules.map((r) => ({
       id: r.id,
@@ -109,8 +109,12 @@ export interface FormResult {
   parseErrors: Record<string, string>;
 }
 
-/** Builds the loan from the form. Unparsable numbers become parse errors (message key err.number). */
-export function loanFromForm(form: LoanForm): FormResult {
+/**
+ * Builds the loan from the form. Unparsable numbers become parse errors (message key err.number).
+ * Only the fields the form owns come from it; the rest (corrections, notifications, …) from `latest`,
+ * the currently stored loan, so saving a draft that outlived other changes doesn't undo them.
+ */
+export function loanFromForm(form: LoanForm, latest: Loan = form.base): FormResult {
   const lang = form.lang;
   const errors: Record<string, string> = {};
   const money = (path: string, text: string) => {
@@ -154,10 +158,12 @@ export function loanFromForm(form: LoanForm): FormResult {
     rounding: form.rounding,
   };
   if (form.helper) {
+    // A blank helper field counts as 0, as in the helper sheet.
+    const helperMoney = (text: string) => (text.trim() === '' ? '0.00' : money('params.financingHelper', text));
     params.financingHelper = {
-      purchasePrice: money('params.financingHelper', form.helper.purchasePrice),
-      incidentalCosts: money('params.financingHelper', form.helper.incidentalCosts),
-      equity: money('params.financingHelper', form.helper.equity),
+      purchasePrice: helperMoney(form.helper.purchasePrice),
+      incidentalCosts: helperMoney(form.helper.incidentalCosts),
+      equity: helperMoney(form.helper.equity),
     };
   }
 
@@ -171,7 +177,7 @@ export function loanFromForm(form: LoanForm): FormResult {
   }));
 
   const loan: Loan = {
-    ...form.base,
+    ...latest,
     name: form.name.trim(),
     lender: form.lender.trim() || undefined,
     notes: form.notes.trim() || undefined,
@@ -190,7 +196,9 @@ export function loanFromForm(form: LoanForm): FormResult {
 }
 
 function formFixedMonths(form: LoanForm): number {
-  return form.fixedPreset === 'custom' ? Number(form.fixedMonths) : Number(form.fixedPreset);
+  // An empty field is not 0 months (Number('') === 0) but missing input.
+  if (form.fixedPreset === 'custom') return form.fixedMonths.trim() === '' ? NaN : Number(form.fixedMonths);
+  return Number(form.fixedPreset);
 }
 
 /** Last payment date of the fixed-rate period, or undefined while the inputs are incomplete. */
@@ -198,6 +206,12 @@ export function formFixedRateEnd(form: LoanForm): string | undefined {
   const months = formFixedMonths(form);
   if (!form.firstPaymentDate || !isISODate(form.firstPaymentDate) || !Number.isInteger(months) || months < 1) return undefined;
   return addMonths(form.firstPaymentDate, months - 1);
+}
+
+/** Formats a money input for display (on blur); text that doesn't parse is left as typed. */
+export function formatMoneyText(text: string, lang: AppLanguage): string {
+  const v = parseMoneyInput(text, lang);
+  return v === undefined ? text : createFormatter(lang).moneyInput(v);
 }
 
 /**
@@ -238,7 +252,7 @@ export function relocalizeForm(form: LoanForm, lang: AppLanguage): LoanForm {
   };
   const years = (s: string) => {
     const v = parseDecimalInput(s, form.lang, false);
-    return v === undefined ? s : to.percentInput(String(Number(v) / 100));
+    return v === undefined ? s : to.decimalInput(v);
   };
   return {
     ...form,

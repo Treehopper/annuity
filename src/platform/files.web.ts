@@ -22,6 +22,8 @@ export const files: FileGateway = {
         const f = input.files?.[0];
         resolve(f ? { name: f.name, content: await f.text() } : undefined);
       };
+      // Dismissing the dialog fires 'cancel' instead of 'change'.
+      input.oncancel = () => resolve(undefined);
       input.click();
     });
   },

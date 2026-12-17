@@ -1,3 +1,4 @@
+import { toMoney } from '@alp/core';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,8 +11,10 @@ export function createFormatter(lang: AppLanguage) {
   const moneyRound = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   const plain2 = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const plain0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
-  const pct = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
-  const pctInput = new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 3, useGrouping: false });
+  const pct = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  // Rates are stored with up to 6 fraction digits (§4.4), i.e. 4 decimals in percent.
+  const pctInput = new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 4, useGrouping: false });
+  const decInput = new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: 3, useGrouping: false });
   const moneyInput = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const decimalSep = lang === 'de' ? ',' : '.';
 
@@ -38,6 +41,8 @@ export function createFormatter(lang: AppLanguage) {
     /** For input fields: percent without symbol and grouping. */
     percentInput: (rate: string) => pctInput.format(Number(rate) * 100),
     moneyInput: (m: string) => moneyInput.format(Number(m)),
+    /** For input fields: plain number, at most 3 decimals, e.g. term years '8,333'. */
+    decimalInput: (n: string | number) => decInput.format(Number(n)),
     /** 01.10.2026 / 10/01/2026 */
     date: (iso: string) => {
       const { y, m, d } = parts(iso);
@@ -74,7 +79,12 @@ export function parseDecimalInput(text: string, lang: AppLanguage, allowGrouping
   const hasDec = s.includes(dec);
   const hasGrp = s.includes(grp);
   if (hasDec && hasGrp) {
-    s = s.split(grp).join('').replace(dec, '.');
+    // Grouping must precede a single decimal separator and split off groups of 3 digits;
+    // otherwise it is likely the other language's format ("1,000.50" in German) and is rejected.
+    const [intPart = '', ...rest] = s.split(dec);
+    const groups = intPart.split(grp);
+    if (rest.length !== 1 || rest[0]!.includes(grp) || !groups.slice(1).every((g) => g.length === 3)) return undefined;
+    s = `${groups.join('')}.${rest[0]}`;
   } else if (hasDec) {
     s = s.replace(dec, '.');
   } else if (hasGrp) {
@@ -91,7 +101,8 @@ export function parseDecimalInput(text: string, lang: AppLanguage, allowGrouping
 export function parseMoneyInput(text: string, lang: AppLanguage): string | undefined {
   const v = parseDecimalInput(text, lang);
   if (v === undefined) return undefined;
-  return Number(v).toFixed(2);
+  // Exact decimal half-up rounding, as in the core (no binary float artefacts).
+  return toMoney(v);
 }
 
 /** Parses a percent input ('3,08') to a canonical rate fraction ('0.0308'). */
@@ -106,5 +117,5 @@ export function parsePercentInput(text: string, lang: AppLanguage): string | und
   let r = `${padded.slice(0, cut)}.${padded.slice(cut)}`.replace(/^0+(?=\d)/, '');
   r = r.replace(/\.?0+$/, '');
   if (r === '' || r.startsWith('.')) r = '0' + r;
-  return (v.startsWith('-') ? '-' : '') + r;
+  return v.startsWith('-') && /[1-9]/.test(r) ? '-' + r : r;
 }

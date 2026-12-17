@@ -26,6 +26,10 @@ export interface DataStore {
   loans: LoanRepository;
   settings: SettingsRepository;
   meta: MetaStore;
+  /**
+   * Runs `fn` atomically; top-level transactions and writes are serialized. Inside `fn`, read and
+   * write only through the given store: a write on the outer store waits for this transaction (deadlock).
+   */
   transaction<T>(fn: (store: DataStore) => Promise<T>): Promise<T>;
 }
 

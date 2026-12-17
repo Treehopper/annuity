@@ -37,6 +37,8 @@ export function NavBar({ variant }: { variant: 'tabs' | 'rail' }) {
           testID={`tab-${it.key}`}
           onPress={() => {
             if (it.active && path === it.href) return;
+            // Reset the tab to its root: replace alone would leave the pushed screens underneath.
+            if (router.canDismiss()) router.dismissAll();
             router.replace(it.href as never);
           }}
           style={({ pressed }) => ({

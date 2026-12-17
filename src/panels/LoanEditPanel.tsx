@@ -6,14 +6,15 @@ import {
   computeAnnuity,
   validateLoan,
   type Loan,
+  type Result,
   type ValidationIssue,
 } from '@alp/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
-import { useFormat } from '@/features/format';
-import { applyFormPatch, formFromLoan, loanFromForm, newRuleForm, relocalizeForm, useDraftStore, type LoanForm, type RuleForm } from '@/features/loanForm';
+import { parseMoneyInput, useFormat } from '@/features/format';
+import { applyFormPatch, formatMoneyText, formFromLoan, loanFromForm, newRuleForm, relocalizeForm, useDraftStore, type LoanForm, type RuleForm } from '@/features/loanForm';
 import { useToday } from '@/features/projections';
 import type { AppLanguage } from '@/i18n';
 import { getCore } from '@/composition';
@@ -27,6 +28,10 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { radius, space } from '@/ui/theme/tokens';
 
 import { RateInfoSheet } from './RateInfoSheet';
+
+/** Validation paths shown under a form field; issues elsewhere go to the error text in the preview bar. */
+const FIELD_PATHS = ['name', 'notes', 'params.principal', 'params.financingHelper', 'params.nominalRate', 'params.fixedRateMonths', 'params.payoutDate', 'params.firstPaymentDate', 'params.payment', 'specialRules', 'followUp'];
+const matchesPath = (issuePath: string, path: string) => issuePath === path || issuePath.startsWith(path + '.');
 
 export interface LoanEditPanelProps {
   /** Loan id, or undefined for a new loan. */
@@ -47,6 +52,8 @@ export function LoanEditPanel({ loanId, onSaved, onCancel }: LoanEditPanelProps)
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveIssues, setSaveIssues] = useState<ValidationIssue[]>([]);
+  /** The last save threw (e.g. a storage error), as opposed to being rejected with issues. */
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // Load the loan or a fresh template once.
   useEffect(() => {
@@ -67,10 +74,18 @@ export function LoanEditPanel({ loanId, onSaved, onCancel }: LoanEditPanelProps)
   // The draft outlives a language switch in Settings: show and parse it in the current language.
   const stored = draft ?? initial;
   const form = useMemo(() => stored && relocalizeForm(stored, lang), [stored, lang]);
-  const initialForm = useMemo(() => initial && relocalizeForm(initial, lang), [initial, lang]);
-  const update = (patch: Partial<LoanForm>) => form && setDraft(draftKey, applyFormPatch(form, patch));
+  // Compare against the loan the draft started from, not the mount-time state, so a draft
+  // that survived a remount still counts as changed.
+  const initialForm = useMemo(() => form && formFromLoan(form.base, lang), [form, lang]);
+  const update = (patch: Partial<LoanForm>) => {
+    if (!form) return;
+    setSaveIssues([]);
+    setSaveFailed(false);
+    setDraft(draftKey, applyFormPatch(form, patch));
+  };
 
-  const built = useMemo(() => (form ? loanFromForm(form) : undefined), [form]);
+  // Build on the stored loan: the draft may predate changes made elsewhere (§4.12 rule 9).
+  const built = useMemo(() => (form ? loanFromForm(form, existing ?? form.base) : undefined), [form, existing]);
   const issues = useMemo(() => (built?.loan ? validateLoan(built.loan) : []), [built]);
 
   const isNew = !loanId;
@@ -82,10 +97,19 @@ export function LoanEditPanel({ loanId, onSaved, onCancel }: LoanEditPanelProps)
   const save = async () => {
     if (!form || !built) return;
     setShowErrors(true);
+    setSaveIssues([]);
+    setSaveFailed(false);
     if (!built.loan || issues.some((i) => i.severity === 'error')) return;
     setSaving(true);
-    const res = await useAppStore.getState().saveLoan(built.loan, { isNew, rebaseline: form.contractUnlocked });
-    setSaving(false);
+    let res: Result<Loan>;
+    try {
+      res = await useAppStore.getState().saveLoan(built.loan, { isNew, rebaseline: form.contractUnlocked });
+    } catch {
+      setSaveFailed(true);
+      return;
+    } finally {
+      setSaving(false);
+    }
     if (!res.ok) {
       setSaveIssues(res.issues);
       return;
@@ -122,15 +146,20 @@ export function LoanEditPanel({ loanId, onSaved, onCancel }: LoanEditPanelProps)
 
   if (!form || !built) return <Text style={{ padding: space.l }}>{t('common.loading')}</Text>;
 
-  const errorFor = (path: string): string | undefined => {
+  const errorFor = (path: string, exact = false): string | undefined => {
     const parse = built.parseErrors[path];
     if (parse) return t(parse);
-    const issue = [...issues, ...saveIssues].find((i) => i.severity === 'error' && (i.path === path || i.path.startsWith(path + '.')));
+    const issue = [...issues, ...saveIssues].find((i) => i.severity === 'error' && (exact ? i.path === path : matchesPath(i.path, path)));
     if (!issue) return undefined;
     // Name errors only after the first save attempt, so a fresh form isn't red.
     if (path === 'name' && !showErrors) return undefined;
     return t(issue.messageKey, issue.params);
   };
+  // Errors no field shows (loan deleted meanwhile, contract locked, corrections, …) and failed saves.
+  const generalErrors = [...new Set([
+    ...[...issues, ...saveIssues].filter((i) => i.severity === 'error' && !FIELD_PATHS.some((p) => matchesPath(i.path, p))).map((i) => t(i.messageKey, i.params)),
+    ...(saveFailed ? [t('err.save')] : []),
+  ])];
 
   return (
     <View style={{ flex: 1 }}>
@@ -183,7 +212,7 @@ export function LoanEditPanel({ loanId, onSaved, onCancel }: LoanEditPanelProps)
         />
         <Field label={t('edit.notes')} value={form.notes} onChangeText={(notes) => update({ notes })} multiline maxLength={2000} inputStyle={{ minHeight: 80 }} error={errorFor('notes')} />
       </ScrollView>
-      <PreviewBar loan={built.loan} issues={issues} />
+      <PreviewBar loan={built.loan} issues={issues} errors={generalErrors} />
     </View>
   );
 }
@@ -191,13 +220,18 @@ export function LoanEditPanel({ loanId, onSaved, onCancel }: LoanEditPanelProps)
 type SectionProps = {
   form: LoanForm;
   update(p: Partial<LoanForm>): void;
-  errorFor(path: string): string | undefined;
+  errorFor(path: string, exact?: boolean): string | undefined;
   locked: boolean;
 };
 
+/** Formats an amount field on blur (§6.3); only writes back when the text changes. */
+function blurMoney(text: string, lang: AppLanguage, set: (text: string) => void) {
+  const next = formatMoneyText(text, lang);
+  if (next !== text) set(next);
+}
+
 function LoanSection({ form, update, errorFor, locked }: SectionProps) {
   const { t } = useTranslation();
-  const f = useFormat();
   const [helperOpen, setHelperOpen] = useState(false);
   const presets: LoanForm['fixedPreset'][] = ['60', '120', '180', 'custom'];
   return (
@@ -207,16 +241,13 @@ function LoanSection({ form, update, errorFor, locked }: SectionProps) {
         label={t('edit.principal')}
         value={form.principal}
         onChangeText={(principal) => update({ principal })}
-        onBlur={() => {
-          const v = loanFromForm(form).loan?.params.principal;
-          if (v) update({ principal: f.moneyInput(v) });
-        }}
+        onBlur={() => blurMoney(form.principal, form.lang, (principal) => update({ principal }))}
         keyboardType="decimal-pad"
         inputMode="decimal"
         align="right"
         suffix="€"
         editable={!locked}
-        error={errorFor('params.principal')}
+        error={errorFor('params.principal') ?? errorFor('params.financingHelper')}
         testID="field-principal"
         right={<IconButton icon="calculator-outline" label={t('edit.deriveHelper')} onPress={() => setHelperOpen(true)} disabled={locked} testID="open-helper" />}
       />
@@ -357,6 +388,7 @@ function PaymentSection({ form, update, errorFor, locked, loan }: SectionProps &
           label={t('edit.amount')}
           value={form.amount}
           onChangeText={(amount) => update({ amount })}
+          onBlur={() => blurMoney(form.amount, form.lang, (amount) => update({ amount }))}
           keyboardType="decimal-pad"
           inputMode="decimal"
           align="right"
@@ -417,6 +449,7 @@ function SpecialSection({ form, update, errorFor, locked }: SectionProps) {
             label={t('edit.ruleAmount')}
             value={r.amount}
             onChangeText={(amount) => setRule(idx, { amount })}
+            onBlur={() => blurMoney(r.amount, form.lang, (amount) => setRule(idx, { amount }))}
             keyboardType="decimal-pad"
             inputMode="decimal"
             align="right"
@@ -501,9 +534,10 @@ function FollowUpSection({ form, update, errorFor, locked }: SectionProps) {
           error={errorFor('followUp.payment.rate')}
         />
       ) : null}
-      {errorFor('followUp.payment') ? (
+      {/* Exact match: the repayment rate's own errors show under its field. */}
+      {errorFor('followUp.payment', true) ? (
         <Text variant="small" color="danger">
-          {errorFor('followUp.payment')}
+          {errorFor('followUp.payment', true)}
         </Text>
       ) : null}
       <Toggle label={t('edit.keepSpecialRules')} value={form.keepSpecialRules} onChange={(keepSpecialRules) => !locked && update({ keepSpecialRules })} />
@@ -530,31 +564,53 @@ function FinancingHelperBody({ form, onClose, onApply }: { form: LoanForm; onClo
   const { t } = useTranslation();
   const f = useFormat();
   const [h, setH] = useState(form.helper ?? { purchasePrice: '', incidentalCosts: '', equity: '' });
-  const parse = (s: string) => (s.trim() === '' ? 0 : Number(loanFromForm({ ...form, principal: s }).loan?.params.principal ?? NaN));
+  // Parsed on their own, so errors in other form fields don't affect the helper.
+  const parse = (s: string) => (s.trim() === '' ? 0 : Number(parseMoneyInput(s, form.lang) ?? NaN));
   const values = [parse(h.purchasePrice), parse(h.incidentalCosts), parse(h.equity)];
   const invalid = values.some((v) => !Number.isFinite(v) || v < 0);
   const result = invalid ? NaN : values[0]! + values[1]! - values[2]!;
   const ok = Number.isFinite(result) && result > 0;
+  // Blank fields are stored as 0, so the saved helper always parses.
+  const apply = () => {
+    const money = (s: string) => f.moneyInput(parseMoneyInput(s, form.lang) ?? '0.00');
+    onApply({ purchasePrice: money(h.purchasePrice), incidentalCosts: money(h.incidentalCosts), equity: money(h.equity) }, f.moneyInput(result.toFixed(2)));
+  };
   return (
     <AdaptiveSheet
       visible
       title={t('helper.title')}
       onClose={onClose}
       testID="helper-sheet"
-      footer={<Button label={t('common.apply')} disabled={!ok} testID="helper-apply" onPress={() => onApply(h, f.moneyInput(result.toFixed(2)))} />}>
-      <Field label={t('helper.purchasePrice')} value={h.purchasePrice} onChangeText={(purchasePrice) => setH({ ...h, purchasePrice })} keyboardType="decimal-pad" inputMode="decimal" align="right" suffix="€" testID="helper-price" />
+      footer={<Button label={t('common.apply')} disabled={!ok} testID="helper-apply" onPress={apply} />}>
+      <Field
+        label={t('helper.purchasePrice')}
+        value={h.purchasePrice}
+        onChangeText={(purchasePrice) => setH({ ...h, purchasePrice })}
+        onBlur={() => blurMoney(h.purchasePrice, form.lang, (purchasePrice) => setH({ ...h, purchasePrice }))}
+        keyboardType="decimal-pad" inputMode="decimal" align="right" suffix="€" testID="helper-price" />
       <Field
         label={t('helper.incidentalCosts')}
         hint={t('helper.incidentalHint')}
         value={h.incidentalCosts}
         onChangeText={(incidentalCosts) => setH({ ...h, incidentalCosts })}
+        onBlur={() => blurMoney(h.incidentalCosts, form.lang, (incidentalCosts) => setH({ ...h, incidentalCosts }))}
         keyboardType="decimal-pad"
         inputMode="decimal"
         align="right"
         suffix="€"
         testID="helper-costs"
       />
-      <Field label={t('helper.equity')} value={h.equity} onChangeText={(equity) => setH({ ...h, equity })} keyboardType="decimal-pad" inputMode="decimal" align="right" suffix="€" testID="helper-equity" />
+      <Field
+        label={t('helper.equity')}
+        value={h.equity}
+        onChangeText={(equity) => setH({ ...h, equity })}
+        onBlur={() => blurMoney(h.equity, form.lang, (equity) => setH({ ...h, equity }))}
+        keyboardType="decimal-pad"
+        inputMode="decimal"
+        align="right"
+        suffix="€"
+        testID="helper-equity"
+      />
       <Divider />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text bold>{t('helper.result')}</Text>
@@ -576,7 +632,7 @@ function FinancingHelperBody({ form, onClose, onApply }: { form: LoanForm; onClo
 }
 
 /** Sticky live preview: payoff · fixed-rate end balance · interest (§6.3). */
-function PreviewBar({ loan, issues }: { loan?: Loan; issues: ValidationIssue[] }) {
+function PreviewBar({ loan, issues, errors }: { loan?: Loan; issues: ValidationIssue[]; errors: string[] }) {
   const { t } = useTranslation();
   const f = useFormat();
   const { c } = useTheme();
@@ -590,7 +646,12 @@ function PreviewBar({ loan, issues }: { loan?: Loan; issues: ValidationIssue[] }
     <View
       testID="preview-bar"
       accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.m, paddingHorizontal: space.l, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.m, paddingHorizontal: space.l, gap: space.xs, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
+      {errors.map((e) => (
+        <Text key={e} color="danger" accessibilityRole="alert" style={{ textAlign: 'center' }} testID="save-error">
+          {e}
+        </Text>
+      ))}
       {kpis ? (
         <Text bold={width > 400} style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
           {t('edit.preview', {

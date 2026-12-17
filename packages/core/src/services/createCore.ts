@@ -23,10 +23,10 @@ export function createCore(ports: CorePorts) {
   }
 
   /** Validates, stamps updatedAt and writes. */
-  async function persist(loan: Loan, s: DataStore = store): Promise<Result<Loan>> {
+  async function persist(loan: Loan, s: DataStore = store, now = clock.now()): Promise<Result<Loan>> {
     const issues = validateLoan(loan);
     if (hasErrors(issues)) return { ok: false, issues };
-    const saved: Loan = { ...loan, updatedAt: clock.now() };
+    const saved: Loan = { ...loan, updatedAt: now };
     await s.loans.save(saved);
     return ok(saved, issues);
   }
@@ -56,9 +56,11 @@ export function createCore(ports: CorePorts) {
       return (await store.settings.get()) ?? defaultSettings();
     },
     async update(patch: Partial<Settings>): Promise<Settings> {
-      const next = { ...(await settings.get()), ...patch, schemaVersion: CURRENT_SCHEMA_VERSION };
-      await store.settings.save(next);
-      return next;
+      return store.transaction(async (tx) => {
+        const next = { ...((await tx.settings.get()) ?? defaultSettings()), ...patch, schemaVersion: CURRENT_SCHEMA_VERSION };
+        await tx.settings.save(next);
+        return next;
+      });
     },
   };
 
@@ -75,7 +77,7 @@ export function createCore(ports: CorePorts) {
       const now = clock.now();
       const loan: Loan = { ...structuredCloneJson(draft), status: 'offer', baseline: undefined, createdAt: now };
       if (!loan.id || (await store.loans.get(loan.id))) loan.id = ids.uuid();
-      return persist(loan);
+      return persist(loan, store, now);
     },
 
     /** Saves edits. Contract data of active loans is only changed through rebaseline (§5.11). */
@@ -111,7 +113,8 @@ export function createCore(ports: CorePorts) {
       const now = clock.now();
       const copy: Loan = {
         id: ids.uuid(),
-        name: (src.name + suffix).slice(0, 80),
+        // Shorten the name, not the suffix, to stay within 80 characters (§5.6).
+        name: src.name.slice(0, Math.max(0, 80 - suffix.length)) + suffix,
         lender: src.lender,
         notes: src.notes,
         status: 'offer',
@@ -123,7 +126,7 @@ export function createCore(ports: CorePorts) {
         createdAt: now,
         updatedAt: now,
       };
-      return persist(copy);
+      return persist(copy, store, now);
     },
 
     activate: (id: string) =>
@@ -147,11 +150,14 @@ export function createCore(ports: CorePorts) {
       }),
 
     removeOverride: (loanId: string, overrideId: string) =>
-      mutate(loanId, (l) => ({ ...l, specialOverrides: l.specialOverrides.filter((o) => o.id !== overrideId) })),
+      mutate(loanId, (l) =>
+        l.status === 'closed' ? fail('err.lifecycle.invalid') : { ...l, specialOverrides: l.specialOverrides.filter((o) => o.id !== overrideId) },
+      ),
 
     /** Confirms all past unconfirmed special repayments as booked (§6.7). */
     confirmPastAsPlanned: (loanId: string) =>
       mutate(loanId, (l) => {
+        if (l.status === 'closed') return fail('err.lifecycle.invalid');
         const schedule = buildSchedule(l, { today: clock.today() });
         const byDate = new Map(l.specialOverrides.map((o) => [o.date, o]));
         const overrides = [...l.specialOverrides];
@@ -168,6 +174,8 @@ export function createCore(ports: CorePorts) {
   /** Runs pending document migrations on stored data (§4.5). Call once on start. */
   async function init(): Promise<void> {
     const version = Number((await store.meta.get('schemaVersion')) ?? CURRENT_SCHEMA_VERSION);
+    // Data from a newer app version (or garbage) must not be relabelled as current.
+    if (!Number.isInteger(version) || version > CURRENT_SCHEMA_VERSION) throw new Error(`Unsupported schema version ${version}`);
     if (version < CURRENT_SCHEMA_VERSION) {
       await store.transaction(async (tx) => {
         const docs = migrateDocuments({ loans: await tx.loans.list(), settings: await tx.settings.get() }, version);

@@ -15,13 +15,20 @@ const DB_NAME = 'annuity-loan-planner';
 
 let dbPromise: Promise<IDBPDatabase<AlpDB>> | undefined;
 function db() {
-  dbPromise ??= openDB<AlpDB>(DB_NAME, 1, {
-    upgrade(d) {
-      d.createObjectStore('loans', { keyPath: 'id' });
-      d.createObjectStore('settings');
-      d.createObjectStore('meta');
-    },
-  });
+  if (!dbPromise) {
+    dbPromise = openDB<AlpDB>(DB_NAME, 1, {
+      upgrade(d) {
+        d.createObjectStore('loans', { keyPath: 'id' });
+        d.createObjectStore('settings');
+        d.createObjectStore('meta');
+      },
+      // The browser may close the connection (e.g. Safari under storage pressure): reopen on next use.
+      terminated() {
+        dbPromise = undefined;
+      },
+    });
+    dbPromise.catch(() => (dbPromise = undefined));
+  }
   return dbPromise;
 }
 
@@ -59,13 +66,27 @@ async function commit(writes: Write[]) {
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /**
+ * Top-level transactions run one after another, otherwise two overlapping read-modify-write
+ * transactions would both read the old state and the last commit would win. Web Locks (where
+ * available) extend this to other tabs of the same origin.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function serialized<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  const exclusive = locks ? () => locks.request(`${DB_NAME}:tx`, run) : run;
+  const next = queue.then(exclusive, exclusive);
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+/**
  * IndexedDB transactions auto-commit when the event loop is idle, so they cannot span
  * the core's async callbacks. A transaction therefore reads through, buffers its
  * writes (read-your-writes) and commits them in one IDB transaction at the end.
  */
 function createStore(buffer?: { writes: Write[]; loans: Map<string, Loan | null>; settings?: Settings; meta: Map<string, string> }): DataStore {
   const write = async (w: Write) => {
-    if (!buffer) return commit([w]);
+    if (!buffer) return serialized(() => commit([w]));
     buffer.writes.push(w);
     if (w.store === 'loans') buffer.loans.set(w.op === 'put' ? w.value.id : w.key, w.op === 'put' ? clone(w.value) : null);
     else if (w.store === 'settings') buffer.settings = clone(w.value);
@@ -109,10 +130,12 @@ function createStore(buffer?: { writes: Write[]; loans: Map<string, Loan | null>
     },
     async transaction(fn) {
       if (buffer) return fn(store); // nested: join the outer transaction
-      const inner = { writes: [] as Write[], loans: new Map<string, Loan | null>(), meta: new Map<string, string>() };
-      const result = await fn(createStore(inner));
-      await commit(inner.writes);
-      return result;
+      return serialized(async () => {
+        const inner = { writes: [] as Write[], loans: new Map<string, Loan | null>(), meta: new Map<string, string>() };
+        const result = await fn(createStore(inner));
+        await commit(inner.writes);
+        return result;
+      });
     },
   };
   return store;

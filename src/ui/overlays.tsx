@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
@@ -27,6 +28,7 @@ export function AdaptiveSheet({
   testID?: string;
 }) {
   const { c } = useTheme();
+  const { t } = useTranslation();
   const cls = useLayoutClass();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -35,7 +37,7 @@ export function AdaptiveSheet({
     <Modal visible={visible} transparent animationType={compact ? 'slide' : 'fade'} onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: compact ? 'flex-end' : 'center', alignItems: 'center' }}>
         <Pressable
-          accessibilityLabel="Close"
+          accessibilityLabel={t('common.close')}
           onPress={onClose}
           style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)' } as never}
         />
@@ -59,7 +61,7 @@ export function AdaptiveSheet({
             <Text variant="heading" style={{ flex: 1 }} accessibilityRole="header">
               {title}
             </Text>
-            <IconButton icon="close" label="Close" onPress={onClose} color={c.textMuted} />
+            <IconButton icon="close" label={t('common.close')} onPress={onClose} color={c.textMuted} />
           </View>
           <ScrollView contentContainerStyle={{ padding: space.l, paddingTop: space.s, gap: space.m }} keyboardShouldPersistTaps="handled">
             {children}
@@ -122,12 +124,17 @@ export function ConfirmHost() {
 
 export function Menu({ actions, label, testID, icon = 'ellipsis-vertical' }: { actions: PanelAction[]; label: string; testID?: string; icon?: 'ellipsis-vertical' | 'ellipsis-horizontal' }) {
   const { c } = useTheme();
+  const { t } = useTranslation();
   const anchor = useRef<ComponentRef<typeof View>>(null);
-  const [pos, setPos] = useState<{ top: number; right: number } | undefined>();
+  // The position outlives `open`, so a closing menu fades out in place instead of jumping to a corner.
+  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  const [visible, setVisible] = useState(false);
   const { width } = useWindowDimensions();
+  const close = () => setVisible(false);
   const open = () =>
     anchor.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
       setPos({ top: y + h + 2, right: Math.max(space.s, width - (x + w)) });
+      setVisible(true);
     });
   if (actions.length === 0) return null;
   return (
@@ -135,14 +142,14 @@ export function Menu({ actions, label, testID, icon = 'ellipsis-vertical' }: { a
       <View ref={anchor} collapsable={false}>
         <IconButton icon={icon} label={label} onPress={open} testID={testID} color={c.text} />
       </View>
-      <Modal visible={!!pos} transparent animationType="fade" onRequestClose={() => setPos(undefined)}>
-        <Pressable style={{ flex: 1 }} onPress={() => setPos(undefined)} accessibilityLabel="Close menu">
+      <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel={t('common.close')}>
           <View
             accessibilityRole="menu"
             style={{
               position: 'absolute',
-              top: pos?.top ?? 0,
-              right: pos?.right ?? 0,
+              top: pos.top,
+              right: pos.right,
               minWidth: 220,
               backgroundColor: c.surface,
               borderRadius: radius.m,
@@ -162,7 +169,7 @@ export function Menu({ actions, label, testID, icon = 'ellipsis-vertical' }: { a
                 accessibilityRole="menuitem"
                 disabled={a.disabled}
                 onPress={() => {
-                  setPos(undefined);
+                  close();
                   a.onPress();
                 }}
                 style={({ pressed }) => ({

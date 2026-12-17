@@ -55,7 +55,7 @@ export function useLoanMenu(loan: Loan | undefined, nav: LoanNavigation): PanelA
       confirmThen(
         'delete',
         async () => {
-          await store.deleteLoan(loan.id);
+          await store.deleteLoan(loan.id, `/loan/${loan.id}`);
           nav.afterDelete();
         },
         true,

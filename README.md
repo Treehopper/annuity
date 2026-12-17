@@ -424,7 +424,7 @@ flowchart LR
 **Canonical value formats** (used in storage and backups, independent of UI locale):
 
 - `Money`: decimal string with exactly two fraction digits, `.` as separator, no thousands separator (e.g. `'280000.00'`).
-- `Rate`: decimal fraction with at most 6 fraction digits (i.e. percent with up to 4 decimals), trailing zeros trimmed (e.g. `'0.0308'`). The UI accepts up to 3 decimals in percent, which covers all common offers.
+- `Rate`: decimal fraction with at most 6 fraction digits (i.e. percent with up to 4 decimals), trailing zeros trimmed (e.g. `'0.0308'`). The nominal rate accepts up to 3 decimals in percent (§5.6), which covers all common offers; the other rates (initial repayment, follow-up) use the full 4.
 - `ISODate`: `YYYY-MM-DD`. Timestamps: ISO 8601 UTC (`2026-09-28T09:50:00Z`).
 
 ```ts
@@ -730,7 +730,7 @@ The `DataStore` port exposes `loans.listChanges(since)` and the services an `app
 **PWA (Q9, DL-25)**
 
 - `public/index.html` is the HTML template for the single-page export. It carries the iOS home-screen tags (`apple-mobile-web-app-capable`, status bar style, title "Loan Planner", `apple-touch-icon` 180 px), `viewport-fit=cover` for the safe areas, two `theme-color` tags (light/dark) that the app updates to the active palette's `bg` at runtime, and the link to `public/manifest.webmanifest` (`start_url` and `scope` = the base path, e.g. `/annuity/`, `display: standalone`, 192/512 px and maskable icons).
-- `scripts/postexport-web.mjs` runs after `expo export`: it writes `404.html` and `.nojekyll` (step 4 above), checks the required head tags, injects the service worker registration and generates `dist/sw.js`. The worker precaches every exported file under a content-hashed cache name `alp-<hash>`; navigations are network-first with the cached `index.html` as offline fallback (deep links work offline), all other requests are cache-first. A new deploy produces a new hash, and the old caches are deleted on activation.
+- `scripts/postexport-web.mjs` runs after `expo export`: it writes `404.html` and `.nojekyll` (step 4 above), checks the required head tags, injects the service worker registration and generates `dist/sw.js`. The worker precaches every exported file under a content-hashed cache name `alp-<hash>`; navigations are network-first with the cached `index.html` as offline fallback (deep links work offline), all other requests are cache-first. A new deploy produces a new hash. On activation the previous cache is kept for one generation, so tabs still running the old build can lazy-load its route chunks; older caches are deleted. Lookups try the current cache first.
 - iOS keeps the storage of a home-screen app separate from Safari's. Data entered in Safari does not appear in the installed app and vice versa; the backup CSV (§5.9) is the transfer path.
 
 
@@ -1629,9 +1629,9 @@ The effective token set is `palettes[settings.palette][mode]`, where `mode` is `
 
 **Charts** (`react-native-svg`)
 
-- X axis: years; a tick every year, every 2 years if the range is > 12 years. Y axis: balance in k€ with 4–5 ticks starting at 0.
+- X axis: years; a tick every year, every 2 years if the range is > 12 years, and further apart when the year labels would overlap (narrow screens). Y axis: balance in k€ with 4–5 ticks starting at 0.
 - Series colors `chart1`–`chart3`; line width 2; the follow-up part of each line is dotted. Grid lines use `border`.
-- Vertical dashed marker at the fixed-rate end (labelled) and, for active loans, a "today" marker.
+- Vertical dashed marker at the fixed-rate end, labelled "Fixed-rate end 06/2034", with a point on each line marking the balance left at that date (none when the loan is already paid off); for active loans, a "today" marker.
 - Legend below the chart with series names; no information by color alone.
 - Tap (native) or hover (web) shows a crosshair with the date and each series' balance.
 

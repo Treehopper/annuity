@@ -16,11 +16,13 @@ export interface AppState {
   today: string;
   /** Last deleted loan, for the undo snackbar (§5.11). */
   lastDeleted?: Loan;
+  /** Screen to return to on undo (§6.2: "restores the previous screen"). */
+  undoHref?: string;
 
   init(): Promise<void>;
   refreshToday(): void;
   saveLoan(loan: Loan, opts?: { isNew?: boolean; rebaseline?: boolean }): Promise<Result<Loan>>;
-  deleteLoan(id: string): Promise<void>;
+  deleteLoan(id: string, undoHref?: string): Promise<void>;
   undoDelete(): Promise<void>;
   dismissUndo(): void;
   duplicateLoan(id: string): Promise<Result<Loan>>;
@@ -70,20 +72,20 @@ export const useAppStore = create<AppState>((set, get) => {
       return applyResult(opts.isNew ? await core.loans.create(loan) : await core.loans.update(loan, { rebaseline: opts.rebaseline }));
     },
 
-    async deleteLoan(id) {
+    async deleteLoan(id, undoHref) {
       const deleted = await getCore().loans.delete(id);
-      set({ loans: get().loans.filter((l) => l.id !== id), lastDeleted: deleted });
+      set({ loans: get().loans.filter((l) => l.id !== id), lastDeleted: deleted, undoHref });
     },
 
     async undoDelete() {
       const loan = get().lastDeleted;
       if (!loan) return;
       await getCore().loans.restore(loan);
-      set({ loans: upsert(get().loans, loan), lastDeleted: undefined });
+      set({ loans: upsert(get().loans, loan), lastDeleted: undefined, undoHref: undefined });
     },
 
     dismissUndo() {
-      set({ lastDeleted: undefined });
+      set({ lastDeleted: undefined, undoHref: undefined });
     },
 
     async duplicateLoan(id) {

@@ -114,7 +114,7 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
         <BalanceChart
           series={series}
           width={Math.min(width, 960) - space.l * 2 - space.l * 2 - 2}
-          fixedEnd={{ date: k.atFixedRateEnd.date, label: f.monthYear(k.atFixedRateEnd.date) }}
+          fixedEnd={{ date: k.atFixedRateEnd.date, label: t('schedule.fixedEnd', { date: f.monthYear(k.atFixedRateEnd.date) }) }}
           today={running ? { date: today, label: t('schedule.today') } : undefined}
           formatMoney={f.moneyRound}
           formatDate={f.monthYear}
@@ -225,7 +225,8 @@ function PlanDelta({ current, plan, f }: { current: LoanKpis; plan: LoanKpis; f:
   const balance = Number(current.atFixedRateEnd.balance) - Number(plan.atFixedRateEnd.balance);
   const tone = (v: number) => (v < -0.004 ? 'positive' : v > 0.004 ? 'warning' : 'text');
   const { years, months: mo } = f.yearsMonths(months);
-  const monthsText = months === 0 ? '±0' : `${months > 0 ? '+' : '−'}${years ? `${years} ${t('common.years')} ` : ''}${t('common.months', { count: mo })}`;
+  const duration = [years ? t('common.yearsCount', { count: years }) : '', mo ? t('common.months', { count: mo }) : ''].filter(Boolean).join(' ');
+  const monthsText = months === 0 ? '±0' : `${months > 0 ? '+' : '−'}${duration}`;
   return (
     <View testID="vs-plan">
       <SectionTitle>{t('detail.vsPlan')}</SectionTitle>

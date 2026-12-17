@@ -4,7 +4,7 @@
   "common": {
     "save": "Save", "cancel": "Cancel", "close": "Close", "delete": "Delete", "edit": "Edit", "apply": "Apply",
     "back": "Back", "more": "More actions", "undo": "Undo", "copy": "Copy", "copied": "Copied", "confirm": "Confirm",
-    "yes": "Yes", "no": "No", "open": "open", "estimate": "estimate", "months": "{{count}} mo.", "years": "years",
+    "yes": "Yes", "no": "No", "open": "open", "estimate": "estimate", "months": "{{count}} mo.", "years": "years", "yearsCount_one": "{{count}} year", "yearsCount_other": "{{count}} years",
     "ok": "OK", "loading": "Loading…", "optional": "optional"
   },
   "status": { "offer": "Offer", "active": "Active", "closed": "Closed" },
@@ -117,7 +117,8 @@
     "contract": { "locked": "Contract data is locked." },
     "lifecycle": { "invalid": "This action is not possible in the loan's current state." },
     "loan": { "notFound": "Loan not found." },
-    "number": "Please enter a number."
+    "number": "Please enter a number.",
+    "save": "Could not save. Please try again."
   },
   "warn": {
     "override": { "orphaned": "A correction no longer matches a payment date." },

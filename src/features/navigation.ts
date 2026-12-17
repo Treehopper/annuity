@@ -14,8 +14,9 @@ export function useLoanNavigation() {
   return useMemo(() => {
     const twoPane = cls !== 'compact';
     const go = (href: string) => (twoPane ? router.replace(href as never) : router.push(href as never));
+    // Two-pane only replaces, so its history (e.g. left over from compact before a resize) is stale.
     const back = (fallback: string) => {
-      if (router.canGoBack()) router.back();
+      if (!twoPane && router.canGoBack()) router.back();
       else router.replace(fallback as never);
     };
     return {
@@ -35,9 +36,13 @@ export function useLoanNavigation() {
         } else if (isNew) router.replace(`/loan/${id}` as never);
         else back(`/loan/${id}`);
       },
-      /** After deleting: one loan left → its detail; otherwise the overview (§6.2). */
-      afterDelete: () => {
+      /**
+       * After deleting: one loan left → its detail; otherwise the overview (§6.2). In two-pane,
+       * deleting another loan than the one shown (or while the new-loan form is open) changes nothing.
+       */
+      afterDelete: (deletedId?: string, shownId?: string) => {
         const loans = useAppStore.getState().loans;
+        if (twoPane && shownId && shownId !== deletedId) return;
         if (router.canDismiss()) router.dismissAll();
         router.replace((loans.length === 1 ? `/loan/${loans[0]!.id}` : '/') as never);
       },

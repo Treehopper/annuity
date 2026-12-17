@@ -30,7 +30,7 @@ export default function LoansLayout() {
               onSelectLoan={nav.selectLoan}
               onCreateLoan={nav.createLoan}
               onDuplicated={nav.selectLoan}
-              onDeleted={nav.afterDelete}
+              onDeleted={(id) => nav.afterDelete(id, selectedId)}
             />
           </PanelHost>
         </View>

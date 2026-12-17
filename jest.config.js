@@ -2,6 +2,8 @@
 module.exports = {
   preset: 'jest-expo/ios',
   roots: ['<rootDir>/src'],
+  collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.test.{ts,tsx}', '!src/test-utils/**'],
+  coverageThreshold: { global: { branches: 90, statements: 90 } },
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },

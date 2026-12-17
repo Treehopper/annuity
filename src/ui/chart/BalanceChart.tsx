@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
-import Svg, { G, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { Text } from '../components';
 import { useTheme } from '../theme/useTheme';
@@ -43,7 +43,8 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     if (all.length === 0) return undefined;
     // Every series starts at the opening balance one month before its first payment.
     const x0 = Math.min(...all.map((p) => toYear(p.date))) - 1 / 12;
-    const x1 = Math.max(...all.map((p) => toYear(p.date)));
+    // Include the fixed-rate end even when the loan is paid off before it (§6.5 reference case).
+    const x1 = Math.max(...all.map((p) => toYear(p.date)), fixedEnd ? toYear(fixedEnd.date) : -Infinity);
     const yMax = Math.max(...all.map((p) => p.balance), ...series.map((s) => s.opening ?? 0), 1);
     const step = niceStep(yMax / 4);
     const top = Math.ceil(yMax / step) * step;
@@ -51,11 +52,12 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     const sy = (y: number) => pad.t + ih - (y / top) * ih;
     const yTicks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
     const span = Math.ceil(x1) - Math.floor(x0);
-    const every = span > 12 ? 2 : 1;
+    // Every year, every 2nd beyond 12 years, and further apart when the labels (~32 px each) would overlap.
+    const every = Math.max(span > 12 ? 2 : 1, Math.ceil((span * 32) / iw));
     const xTicks: number[] = [];
     for (let y = Math.ceil(x0); y <= Math.floor(x1); y += every) xTicks.push(y);
     return { x0, x1, sx, sy, yTicks, xTicks, top };
-  }, [series, iw, ih, pad.l, pad.t]);
+  }, [series, fixedEnd, iw, ih, pad.l, pad.t]);
 
   if (!geo) return null;
   const { sx, sy } = geo;
@@ -66,12 +68,15 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
     let solid = '';
     let dotted = '';
     let prev = { x: sx(startX), y: sy(openingOf(s)) };
+    let prevEstimate: boolean | undefined;
+    // One continuous subpath per phase: the dash pattern restarts at every "M", and a month is often < 1 px wide.
     for (const p of s.points) {
       const pt = { x: sx(toYear(p.date)), y: sy(p.balance) };
-      const seg = `M${prev.x.toFixed(1)},${prev.y.toFixed(1)}L${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      const seg = `${p.estimate === prevEstimate ? '' : `M${prev.x.toFixed(1)},${prev.y.toFixed(1)}`}L${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
       if (p.estimate) dotted += seg;
       else solid += seg;
       prev = pt;
+      prevEstimate = p.estimate;
     }
     return { s, solid, dotted };
   });
@@ -107,7 +112,7 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
             <G key={`y${y}`}>
               <Line x1={pad.l} x2={w - pad.r} y1={sy(y)} y2={sy(y)} stroke={c.border} strokeWidth={1} />
               <SvgText x={pad.l - 6} y={sy(y) + 4} fontSize={10} fontFamily={systemFont} fill={c.textMuted} textAnchor="end">
-                {`${Math.round(y / 1000)}k`}
+                {axisLabel(y, geo.top)}
               </SvgText>
             </G>
           ))}
@@ -116,14 +121,7 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
               {String(x)}
             </SvgText>
           ))}
-          {fixedEnd ? (
-            <G>
-              <Line x1={sx(toYear(fixedEnd.date))} x2={sx(toYear(fixedEnd.date))} y1={pad.t} y2={pad.t + ih} stroke={c.textMuted} strokeWidth={1.5} strokeDasharray="5,4" />
-              <SvgText x={sx(toYear(fixedEnd.date)) + 4} y={pad.t + 10} fontSize={10} fontFamily={systemFont} fill={c.textMuted}>
-                {fixedEnd.label}
-              </SvgText>
-            </G>
-          ) : null}
+          {fixedEnd ? <FixedEndMarker x={sx(toYear(fixedEnd.date))} label={fixedEnd.label} top={pad.t} bottom={pad.t + ih} right={w - pad.r} color={c.textMuted} /> : null}
           {today && toYear(today.date) >= geo.x0 && toYear(today.date) <= geo.x1 ? (
             <G>
               <Line x1={sx(toYear(today.date))} x2={sx(toYear(today.date))} y1={pad.t} y2={pad.t + ih} stroke={c.warning} strokeWidth={1.5} strokeDasharray="2,3" />
@@ -138,6 +136,15 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
               {dotted ? <Path d={dotted} stroke={c[s.color]} strokeWidth={2} fill="none" strokeDasharray="2,4" strokeLinecap="round" /> : null}
             </G>
           ))}
+          {fixedEnd
+            ? series.map((s) => {
+                // Balance at the fixed-rate end; none when the loan is paid off before it.
+                const p = s.points.find((q) => q.date.slice(0, 7) === fixedEnd.date.slice(0, 7));
+                return p && p.balance > 0 ? (
+                  <Circle key={`fe-${s.name}`} testID={`fixed-end-point-${s.name}`} cx={sx(toYear(p.date))} cy={sy(p.balance)} r={4} fill={c.surface} stroke={c[s.color]} strokeWidth={2} />
+                ) : null;
+              })
+            : null}
           {hoverDate ? <Line x1={sx(toYear(hoverDate))} x2={sx(toYear(hoverDate))} y1={pad.t} y2={pad.t + ih} stroke={c.text} strokeWidth={1} /> : null}
         </Svg>
       </View>
@@ -163,6 +170,26 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
       </View>
     </View>
   );
+}
+
+/** Dashed vertical line at the fixed-rate end; the label flips to the inner side when it would not fit on the right. */
+function FixedEndMarker({ x, label, top, bottom, right, color }: { x: number; label: string; top: number; bottom: number; right: number; color: string }) {
+  // Rough width of a 10 px system-font label.
+  const flip = x + 4 + label.length * 5.6 > right;
+  return (
+    <G>
+      <Line x1={x} x2={x} y1={top} y2={bottom} stroke={color} strokeWidth={1.5} strokeDasharray="5,4" />
+      <SvgText x={x + (flip ? -4 : 4)} y={top + 10} fontSize={10} fontFamily={systemFont} fill={color} textAnchor={flip ? 'end' : 'start'}>
+        {label}
+      </SvgText>
+    </G>
+  );
+}
+
+/** Y axis label: thousands as "k" (up to 2 decimals, e.g. "2.5k"), small scales as plain numbers. */
+function axisLabel(y: number, top: number): string {
+  if (top < 1000) return String(Math.round(y));
+  return `${Number((y / 1000).toFixed(2))}k`;
 }
 
 function openingOf(s: ChartSeries): number {

@@ -5,13 +5,13 @@
 //  3. generates dist/sw.js with a content-hashed precache of every exported file
 //  4. copies index.html to 404.html (deep links on GitHub Pages) and writes .nojekyll
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, process.argv[2] ?? 'dist');
-import { createRequire } from 'node:module';
 // Base path from BASE_PATH (set in CI from actions/configure-pages), default /annuity/.
 const BASE = createRequire(import.meta.url)('./base-path.cjs')();
 
@@ -79,10 +79,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
 
+// Tabs still running the previous build may lazy-load its route chunks, so the previous cache is
+// kept for one generation (cache keys are in creation order) and only older ones are deleted.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('alp-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => {
+        const old = keys.filter((k) => k.startsWith('alp-') && k !== CACHE);
+        return Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -106,19 +111,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets are content-hashed: cache first, then network (and remember it).
+  // Static assets are content-hashed: cache first, then network (and remember it). The current
+  // cache wins, so unhashed files (manifest, icons) come from this build, not the retained one.
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        }),
-    ),
+    caches.match(req, { cacheName: CACHE, ignoreSearch: true })
+      .then((hit) => hit || caches.match(req, { ignoreSearch: true }))
+      .then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok && res.type === 'basic') {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(req, copy));
+            }
+            return res;
+          }),
+      ),
   );
 });
 `;

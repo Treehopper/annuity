@@ -25,8 +25,8 @@ export function dmax(a: Decimal, b: Decimal): Decimal {
 }
 
 /** Canonical money string: two fraction digits, '.' separator (§4.4). */
-export function toMoney(v: Decimal): string {
-  const s = round2(v).toFixed(2);
+export function toMoney(v: Decimal | string): string {
+  const s = round2(dec(v)).toFixed(2);
   return s === '-0.00' ? '0.00' : s;
 }
 

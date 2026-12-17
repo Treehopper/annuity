@@ -2,6 +2,9 @@
   "name": "annuity-loan-planner",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "main": "expo-router/entry",
   "workspaces": [
     "packages/*"
@@ -14,6 +17,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && npm run typecheck -w @alp/core",
     "test": "npm test --workspaces && jest",
+    "coverage": "npm run coverage --workspaces && jest --coverage",
     "build:web": "expo export -p web && node scripts/postexport-web.mjs",
     "icons": "node scripts/render-icons.mjs",
     "e2e": "playwright test"
@@ -55,6 +59,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
+    "fake-indexeddb": "^6.2.9",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.13",
     "typescript": "~6.0.3"

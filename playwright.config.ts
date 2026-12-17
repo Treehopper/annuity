@@ -2,10 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const base: string = require('./scripts/base-path.cjs')();
-const url = `http://localhost:4173${base}`;
+const port = Number(process.env.E2E_PORT ?? 4173);
+const url = `http://localhost:${port}${base}`;
 
 // Web E2E (README §7.1) against the exported build, served under the GitHub Pages base path.
-// Build first: npm run build:web
+// Build first: npm run build:web. E2E_PORT overrides the port (default 4173).
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
@@ -22,7 +23,7 @@ export default defineConfig({
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    command: 'node scripts/serve-dist.mjs 4173',
+    command: `node scripts/serve-dist.mjs ${port}`,
     url: url,
     reuseExistingServer: !process.env.CI,
   },

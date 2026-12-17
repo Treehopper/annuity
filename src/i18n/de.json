@@ -4,7 +4,7 @@
   "common": {
     "save": "Speichern", "cancel": "Abbrechen", "close": "Schließen", "delete": "Löschen", "edit": "Bearbeiten", "apply": "Übernehmen",
     "back": "Zurück", "more": "Weitere Aktionen", "undo": "Rückgängig", "copy": "Kopieren", "copied": "Kopiert", "confirm": "Bestätigen",
-    "yes": "Ja", "no": "Nein", "open": "offen", "estimate": "Schätzung", "months": "{{count}} Mon.", "years": "Jahre",
+    "yes": "Ja", "no": "Nein", "open": "offen", "estimate": "Schätzung", "months": "{{count}} Mon.", "years": "Jahre", "yearsCount_one": "{{count}} Jahr", "yearsCount_other": "{{count}} Jahre",
     "ok": "OK", "loading": "Wird geladen…", "optional": "optional"
   },
   "status": { "offer": "Angebot", "active": "Aktiv", "closed": "Abgeschlossen" },
@@ -117,7 +117,8 @@
     "contract": { "locked": "Vertragsdaten sind gesperrt." },
     "lifecycle": { "invalid": "Diese Aktion ist im aktuellen Status nicht möglich." },
     "loan": { "notFound": "Darlehen nicht gefunden." },
-    "number": "Bitte gib eine Zahl ein."
+    "number": "Bitte gib eine Zahl ein.",
+    "save": "Speichern fehlgeschlagen. Bitte versuche es erneut."
   },
   "warn": {
     "override": { "orphaned": "Eine Korrektur passt zu keinem Zahlungstermin mehr." },

@@ -4,7 +4,7 @@
 // testing and Playwright. Usage: node scripts/serve-dist.mjs [port]
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, dirname } from 'node:path';
+import { extname, join, normalize, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -26,7 +26,13 @@ function send(res, status, file) {
 }
 
 createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let path;
+  try {
+    path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end('Bad request');
+  }
   if (path === BASE.slice(0, -1)) {
     res.writeHead(301, { Location: BASE });
     return res.end();
@@ -36,7 +42,7 @@ createServer((req, res) => {
     return res.end('Not found');
   }
   let file = normalize(join(dist, path.slice(BASE.length)));
-  if (!file.startsWith(dist)) {
+  if (file !== dist && !file.startsWith(dist + sep)) {
     res.writeHead(403);
     return res.end();
   }

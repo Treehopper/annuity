@@ -42,7 +42,7 @@ jobs:
       # Boundary rules, core and golden tests must pass before deploying (§4.2).
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run coverage   # tests + 90 % branch coverage threshold
 
       # expo export -p web, then 404.html, .nojekyll and the service worker (Q9)
       - name: Build
