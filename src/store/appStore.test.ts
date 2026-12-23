@@ -145,6 +145,20 @@ describe('loans', () => {
     expect(res.ok).toBe(true);
     expect(st().loans[0]!.specialOverrides).toEqual([expect.objectContaining({ date: '2027-01-01', kind: 'asPlanned', confirmed: true })]);
   });
+
+  it('sets, replaces and removes corrections; confirms all past as planned (§6.7)', async () => {
+    const a = await addLoan('A');
+    await st().lifecycle(a.id, 'activate');
+    const first = a.params.firstPaymentDate;
+    let res = await st().setOverride(a.id, { date: first, kind: 'changed', amount: '500.00', confirmed: true });
+    expect(res.ok).toBe(true);
+    res = await st().setOverride(a.id, { date: first, kind: 'skipped', confirmed: true });
+    const overrides = st().loans[0]!.specialOverrides;
+    expect(overrides).toEqual([expect.objectContaining({ date: first, kind: 'skipped' })]);
+    await st().removeOverride(a.id, overrides[0]!.id);
+    expect(st().loans[0]!.specialOverrides).toEqual([]);
+    expect((await st().confirmPastAsPlanned(a.id)).ok).toBe(true);
+  });
 });
 
 describe('delete and undo (§5.11)', () => {

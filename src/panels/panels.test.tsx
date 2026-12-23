@@ -69,7 +69,7 @@ describe.each(WIDTHS)('panels at %ipx (§4.12 rule 10)', (width) => {
   });
 
   it('LoanDetailPanel shows the mockup figures (§6.5)', async () => {
-    await at(width, <LoanDetailPanel loanId="g8" menu={[]} onOpenSchedule={jest.fn()} />);
+    await at(width, <LoanDetailPanel loanId="g8" menu={[]} onOpenSchedule={jest.fn()} onOpenSpecials={jest.fn()} />);
     expect(screen.getByText('This month · 10/01/2026')).toBeTruthy();
     expect(screen.getAllByText('€570.21').length).toBeGreaterThan(0);
     expect(screen.getByText('€219,939.51')).toBeTruthy();

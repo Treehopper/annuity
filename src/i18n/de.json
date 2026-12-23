@@ -54,7 +54,8 @@
     "vsPlan": "vs. ursprünglicher Plan", "deltaPayoff": "Tilgungsende", "deltaInterest": "Zinsen", "deltaBalance": "Restschuld nach Zinsbindung",
     "balanceChart": "Restschuld", "schedule": "Tilgungsplan", "toConfirm_one": "{{count}} Sondertilgung zu bestätigen", "toConfirm_other": "{{count}} Sondertilgungen zu bestätigen",
     "paidOffBanner": "Dieses Darlehen wurde am {{date}} getilgt.", "markClosed": "Als abgeschlossen markieren", "paidOff": "Getilgt {{date}}",
-    "keyFigures": "Kennzahlen", "annuity": "Monatliche Rate", "outlay": "Ø Monatsbelastung", "outlayRate": "{{amount}} Rate", "outlayMonthly": "{{amount}} monatlich", "outlayYearly": "{{amount}} jährlich im {{month}}", "equivRepayment": "Anfängliche Tilgung"
+    "keyFigures": "Kennzahlen", "annuity": "Monatliche Rate", "outlay": "Ø Monatsbelastung", "outlayRate": "{{amount}} Rate", "outlayMonthly": "{{amount}} monatlich", "outlayYearly": "{{amount}} jährlich im {{month}}", "equivRepayment": "Anfängliche Tilgung",
+    "specials": "Sondertilgungen", "chartActual": "Ist, danach wie geplant", "chartMarks": "Erfasst"
   },
   "menu": {
     "newLoan": "Neues Darlehen…", "edit": "Bearbeiten", "duplicate": "Duplizieren", "activate": "Als aktiv markieren", "revert": "Zurück zum Angebot",
@@ -80,6 +81,18 @@
     "statuses": { "none": "–", "planned": "geplant", "confirmed": "bestätigt", "unconfirmed": "unbestätigt" },
     "phase": "Phase", "phases": { "fixed": "Zinsbindung", "followUp": "Anschluss (Schätzung)", "full": "Gesamtes Jahr" },
     "actual": "Ist", "noBaseline": "Der ursprüngliche Plan ist nur für aktive und abgeschlossene Darlehen verfügbar."
+  },
+  "specials": {
+    "title": "Sondertilgungen", "intro": "Erfasse geleistete Sondertilgungen und geplante Abweichungen. Die Prognose geht davon aus, dass alles, was hier nicht erfasst ist, wie geplant gezahlt wird.",
+    "onlyActive": "Tatsächliche Sondertilgungen kannst du erfassen, sobald das Darlehen als aktiv markiert ist.",
+    "toConfirm": "Zu bestätigen", "confirmAll": "Alle wie geplant bestätigen", "confirmAllTitle_one": "{{count}} Sondertilgung wie geplant bestätigen?", "confirmAllTitle_other": "{{count}} Sondertilgungen wie geplant bestätigen?", "confirmAllText": "Sie werden mit dem geplanten Betrag als gebucht markiert.", "correct": "Korrigieren",
+    "confirmedCount_one": "{{count}} wie geplant bestätigt", "confirmedCount_other": "{{count}} wie geplant bestätigt", "recorded": "Ist-Werte & geplante Abweichungen", "none": "Noch nichts erfasst.", "add": "Sondertilgung erfassen", "effect": "Auswirkung gegenüber dem Plan",
+    "assumption": "Ab dem zuletzt erfassten Monat rechnen Diagramm und Kennzahlen mit den geplanten Sondertilgungen weiter.",
+    "orphaned_one": "{{count}} Eintrag passt zu keinem Zahlungstermin mehr.", "orphaned_other": "{{count}} Einträge passen zu keinem Zahlungstermin mehr.", "noPaymentDate": "Kein Zahlungstermin in diesem Monat",
+    "booked": "Bereits gebucht (Ist)", "bookedHint": "Aus: geplante Abweichung, noch nicht gezahlt.", "plannedChange": "geplante Abweichung",
+    "sheetTitle": "Sondertilgung {{date}}", "date": "Monat (Zahlungstermin)", "planned": "Geplant: {{amount}}", "amount": "Gezahlter Betrag", "amountAdditional": "Zusätzlicher Betrag",
+    "kinds": { "asPlanned": "Wie geplant", "changed": "Anderer Betrag", "skipped": "Ausgesetzt", "additional": "Zusätzlich" },
+    "desc": { "changed": "{{amount}} statt {{planned}}", "skipped": "ausgesetzt (geplant {{planned}})", "additional": "+{{amount}} zusätzlich" }
   },
   "settings": {
     "title": "Einstellungen", "language": "Sprache", "languages": { "system": "System", "de": "Deutsch", "en": "English" },

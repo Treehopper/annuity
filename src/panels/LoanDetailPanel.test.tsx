@@ -17,6 +17,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('@expo/vector-icons/Ionicons', () => jest.requireActual('@/test-utils/ioniconsMock'));
 
 const onOpenSchedule = jest.fn();
+const onOpenSpecials = jest.fn();
 const nav = {
   createLoan: jest.fn(),
   editLoan: jest.fn(),
@@ -34,7 +35,7 @@ beforeEach(async () => {
 function WithMenu({ loanId }: { loanId: string }) {
   const loan = useAppStore((s) => s.loans.find((l) => l.id === loanId));
   const menu = useLoanMenu(loan, nav);
-  return <LoanDetailPanel loanId={loanId} menu={menu} onOpenSchedule={onOpenSchedule} />;
+  return <LoanDetailPanel loanId={loanId} menu={menu} onOpenSchedule={onOpenSchedule} onOpenSpecials={onOpenSpecials} />;
 }
 
 const renderDetail = (loanId = 'g8') =>
@@ -45,7 +46,7 @@ const renderDetail = (loanId = 'g8') =>
   );
 
 /** Without a PanelHost, whose own Pane would measure the window instead. */
-const renderBare = (width: number) => renderPanel(<LoanDetailPanel loanId="g8" menu={[]} onOpenSchedule={onOpenSchedule} />, { width });
+const renderBare = (width: number) => renderPanel(<LoanDetailPanel loanId="g8" menu={[]} onOpenSchedule={onOpenSchedule} onOpenSpecials={onOpenSpecials} />, { width });
 
 const status = (id: string) => useAppStore.getState().loans.find((l) => l.id === id)?.status;
 
@@ -119,7 +120,7 @@ describe('active loan (§6.5)', () => {
     await seed([{ ...refLoan(), specialOverrides: [] }]);
     await renderDetail();
     expect(screen.queryByText('Original plan')).toBeNull();
-    expect(screen.getByText('Current')).toBeTruthy();
+    expect(screen.getByText('Actual, then as planned')).toBeTruthy();
   });
 
   // Regression: offers had no "today" marker, so an existing loan entered as an offer seemed to start today.
@@ -150,7 +151,7 @@ describe('active loan (§6.5)', () => {
   it('chart legend: current and original plan, with the today marker', async () => {
     await renderDetail();
     expect(screen.getByLabelText('Balance: €280,000.00 → 03/2034')).toBeTruthy();
-    expect(screen.getByText('Current')).toBeTruthy();
+    expect(screen.getByText('Actual, then as planned')).toBeTruthy();
     expect(screen.getByText('Original plan')).toBeTruthy();
     expect(screen.queryByText('Without special repayments')).toBeNull();
   });
@@ -171,13 +172,33 @@ describe('active loan (§6.5)', () => {
     }
   });
 
-  it('the unconfirmed chip opens the schedule at today; the button opens it at the top', async () => {
+  it('the unconfirmed chip and the button open the special repayments; the schedule opens at the top', async () => {
     await renderDetail();
     expect(screen.getByText('28 special repayments to confirm ›')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('unconfirmed-chip'));
-    expect(onOpenSchedule).toHaveBeenLastCalledWith('g8', '2026-10-15');
+    expect(onOpenSpecials).toHaveBeenLastCalledWith('g8');
+    await fireEvent.press(screen.getByTestId('open-specials'));
+    expect(onOpenSpecials).toHaveBeenCalledTimes(2);
     await fireEvent.press(screen.getByTestId('open-schedule'));
     expect(onOpenSchedule).toHaveBeenLastCalledWith('g8');
+  });
+
+  it('the chart of an active loan shows the actual course with recorded corrections as dots (§6.15)', async () => {
+    const loan = refLoan();
+    loan.specialOverrides.push({ id: 'o2', date: '2026-08-01', kind: 'asPlanned', confirmed: true });
+    await seed([loan]);
+    await renderDetail();
+    expect(screen.getByText('Actual, then as planned')).toBeTruthy();
+    expect(screen.getByText('Recorded')).toBeTruthy();
+    // Only deviations are marked; a confirmation "as planned" changes nothing.
+    expect(screen.getByTestId('mark-Actual, then as planned-2026-11-01')).toBeTruthy();
+    expect(screen.queryByTestId('mark-Actual, then as planned-2026-08-01')).toBeNull();
+  });
+
+  it('offers have no special repayments button and no actual line', async () => {
+    await renderDetail('b');
+    expect(screen.queryByTestId('open-specials')).toBeNull();
+    expect(screen.queryByText('Actual, then as planned')).toBeNull();
   });
 
   it('a single unconfirmed special repayment uses the singular', async () => {

@@ -20,10 +20,11 @@ export interface LoanDetailPanelProps {
   loanId: string;
   menu: PanelAction[];
   onOpenSchedule(id: string, date?: string): void;
+  onOpenSpecials(id: string): void;
 }
 
 /** Loan detail dashboard (§6.5). */
-export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPanelProps) {
+export function LoanDetailPanel({ loanId, menu, onOpenSchedule, onOpenSpecials }: LoanDetailPanelProps) {
   const { t } = useTranslation();
   const f = useFormat();
   const { c } = useTheme();
@@ -48,8 +49,15 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
   const projected = isProjectedPayoff(loan, k.payoff.date, today);
   const assumesSpecial = projected && loan.specialRules.length > 0;
 
+  // Running loans: the line is the actual course (recorded special repayments as dots), then the plan (§6.15).
   const series: ChartSeries[] = [
-    { name: t('schedule.projections.current'), color: 'chart1', opening: Number(loan.params.principal), points: toPoints(current.schedule) },
+    {
+      name: t(loan.status === 'active' ? 'detail.chartActual' : 'schedule.projections.current'),
+      color: 'chart1',
+      opening: Number(loan.params.principal),
+      points: toPoints(current.schedule),
+      marks: loan.status === 'active' ? loan.specialOverrides.filter((o) => o.kind !== 'asPlanned').map((o) => o.date) : undefined,
+    },
   ];
   // Only when the loan deviates from its plan; an identical line would hide the current one.
   if (plan && plan.kpis.payoff.totalInterest !== k.payoff.totalInterest) series.push({ name: t('schedule.projections.originalPlan'), color: 'chart2', opening: Number(loan.baseline!.params.principal), points: toPoints(plan.schedule) });
@@ -73,12 +81,13 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
           formatMoney={f.moneyRound}
           formatDate={f.monthYear}
           estimateLabel={t('common.estimate')}
+          marksLabel={t('detail.chartMarks')}
           accessibilityLabel={`${t('detail.balanceChart')}: ${f.money(loan.params.principal)} → ${f.monthYear(k.payoff.date)}`}
         />
       </Card>
 
       {loan.status === 'active' && k.unconfirmedSpecials > 0 ? (
-        <Pressable accessibilityRole="button" onPress={() => onOpenSchedule(loan.id, today)} testID="unconfirmed-chip">
+        <Pressable accessibilityRole="button" onPress={() => onOpenSpecials(loan.id)} testID="unconfirmed-chip">
           <Banner icon="warning-outline" tone="warning" text={`${t('detail.toConfirm', { count: k.unconfirmedSpecials })} ›`} />
         </Pressable>
       ) : null}
@@ -129,6 +138,7 @@ export function LoanDetailPanel({ loanId, menu, onOpenSchedule }: LoanDetailPane
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s }}>
         <Button label={t('detail.schedule')} icon="list" onPress={() => onOpenSchedule(loan.id)} testID="open-schedule" style={{ flexGrow: 1 }} />
+        {loan.status === 'active' ? <Button kind="secondary" label={t('detail.specials')} icon="cash-outline" onPress={() => onOpenSpecials(loan.id)} testID="open-specials" style={{ flexGrow: 1 }} /> : null}
       </View>
       {k.payoff.isEstimate ? (
         <Text variant="small" italic>

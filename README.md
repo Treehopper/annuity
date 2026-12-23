@@ -1293,6 +1293,7 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 - If the loan is paid off before the fixed-rate end, a ✓ is shown and the text says so (as in the example). This is important for the 5/10-year decision.
 - **Projected vs. actual payoff:** a payoff date still ahead (always for offers) is a projection: it assumes every remaining payment and planned special repayment is made as planned. Overview, detail and preview then say "Projected payoff" ("Voraussichtlich getilgt"), and the detail adds "Assumes every special repayment is made as planned." when the loan has special repayment rules. Only a payoff in the past reads "Paid off".
 - If there are unconfirmed past special repayments, a chip "⚠ n special repayments to confirm ›" is shown below the chart, above the "This month" card, and opens §6.7.
+- Active loans have a [Special repayments] button next to [Schedule] that opens §6.7.
 - Once the payoff date has passed, a banner offers "Mark as closed".
 
 ### 6.6 Amortization schedule
@@ -1356,6 +1357,15 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 
 "Confirm all as planned" creates `asPlanned` overrides with `confirmed = true` for all unconfirmed past rows, after a confirmation dialog stating the count.
 
+Implementation notes:
+
+- Only for active loans; offers and closed loans show a hint instead. The rules are edited in the loan form (§6.3), so this screen does not list them.
+- "To confirm" lists the unconfirmed past rows with [✓] (confirm as planned) and [✎] (correct); "Confirm all as planned" appears from two rows on.
+- "Actuals & planned changes" lists the deviations (changed, skipped, additional) by date, each with "Already booked (actual)" or "planned change" and its note. Confirmations "as planned" are only counted ("28 confirmed as planned").
+- "Effect" compares the current projection with the same loan without any corrections.
+- The projection assumes every month without a recorded entry is paid as planned: from the last recorded month on, chart and key figures continue with the planned special repayments.
+- Route `/loan/{id}/special`; `?date=` opens the correction sheet for that date (reminder deep link, row detail).
+
 ### 6.8 Edit correction (bottom sheet)
 
 ```
@@ -1381,6 +1391,8 @@ All example figures in the mockups are computed with the engine rules of §5 (ba
 ```
 
 The effect preview updates live while typing. "As planned" hides the amount field and forces "Already booked".
+
+A new entry ([+ Record special repayment]) starts at the next payment date without an entry and has a date field. The date snaps to the payment date of the chosen month (no payment that month → error); choosing a month that already has an entry (e.g. one confirmed as planned) edits that entry instead of adding a second one. "Already booked" defaults to on for past months and off for future ones.
 
 ### 6.9 Scenarios
 
@@ -1639,6 +1651,7 @@ The effective token set is `palettes[settings.palette][mode]`, where `mode` is `
 - Series colors `chart1`–`chart3`; line width 2; the follow-up part of each line is dotted. Grid lines use `border`.
 - Solid vertical marker at the fixed-rate end (dotted lines only ever mean "estimate"), labelled "Fixed-rate end 06/2034" to its right (the date wraps to a second line when space is short; at the right edge the plot narrows to make room), with a point on each line marking the balance left at that date (none when the loan is already paid off); a solid "today" marker in `chart3` (no series of the detail chart uses it; label in `textMuted` for text contrast) whenever today lies within the chart (offers included: an existing loan may be entered as an offer).
 - Legend below the chart with series names, plus "··· estimate" only when part of a line is dotted; no information by color alone. The "without special repayments" and "original plan" lines are only drawn when they differ from the current one (an identical line would hide it).
+- Active loans name their line "Actual, then as planned" ("Ist, danach wie geplant"): recorded special repayments (§6.7) up to their month, then the plan. Months with a recorded deviation (different amount, skipped, additional) get a filled dot on that line, legend "● Recorded"; confirmations "as planned" change nothing and get none.
 - Tap (native) or hover (web) shows a crosshair with the date and each series' balance. After a tap it stays until the same month is tapped again (another tap or drag moves it).
 
 **Accessibility:** Dynamic Type / font scaling up to 200 %, screen-reader labels that read amounts in full ("interest five hundred thirty-one euros fourteen"), touch targets ≥ 44 pt.

@@ -17,6 +17,8 @@ import { useMemo } from 'react';
 import { useAppStore } from '@/store/appStore';
 
 export type Projection = 'current' | 'withoutSpecial' | 'originalPlan';
+/** Internal: the current rules without any corrections, to show what the corrections change (§6.7). */
+type AnyProjection = Projection | 'withoutCorrections';
 
 interface Projected {
   schedule: ScheduleRow[];
@@ -27,13 +29,13 @@ interface Projected {
 /** Memoized projections per loan object (loans are immutable in the store). */
 const cache = new WeakMap<Loan, Map<string, Projected>>();
 
-export function project(loan: Loan, projection: Projection, today: string): Projected {
+export function project(loan: Loan, projection: AnyProjection, today: string): Projected {
   let byKey = cache.get(loan);
   if (!byKey) cache.set(loan, (byKey = new Map()));
   const key = `${projection}|${today}`;
   let hit = byKey.get(key);
   if (!hit) {
-    const schedule = buildSchedule(loan, {
+    const schedule = buildSchedule(projection === 'withoutCorrections' ? { ...loan, specialOverrides: [] } : loan, {
       today,
       withoutSpecial: projection === 'withoutSpecial',
       useBaseline: projection === 'originalPlan',
@@ -66,7 +68,7 @@ export function useLoan(id: string | undefined): Loan | undefined {
   return useAppStore((s) => (id ? s.loans.find((l) => l.id === id) : undefined));
 }
 
-export function useProjection(loan: Loan | undefined, projection: Projection = 'current'): Projected | undefined {
+export function useProjection(loan: Loan | undefined, projection: AnyProjection = 'current'): Projected | undefined {
   const today = useToday();
   return useMemo(() => (loan ? project(loan, projection, today) : undefined), [loan, projection, today]);
 }

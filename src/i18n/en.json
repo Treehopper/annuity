@@ -54,7 +54,8 @@
     "vsPlan": "vs. original plan", "deltaPayoff": "Payoff", "deltaInterest": "Interest", "deltaBalance": "Balance at fixed-rate end",
     "balanceChart": "Balance", "schedule": "Schedule", "toConfirm_one": "{{count}} special repayment to confirm", "toConfirm_other": "{{count}} special repayments to confirm",
     "paidOffBanner": "This loan was paid off on {{date}}.", "markClosed": "Mark as closed", "paidOff": "Paid off {{date}}",
-    "keyFigures": "Key figures", "annuity": "Monthly payment", "outlay": "Avg. monthly outlay", "outlayRate": "{{amount}} payment", "outlayMonthly": "{{amount}} monthly", "outlayYearly": "{{amount}} yearly in {{month}}", "equivRepayment": "Initial repayment"
+    "keyFigures": "Key figures", "annuity": "Monthly payment", "outlay": "Avg. monthly outlay", "outlayRate": "{{amount}} payment", "outlayMonthly": "{{amount}} monthly", "outlayYearly": "{{amount}} yearly in {{month}}", "equivRepayment": "Initial repayment",
+    "specials": "Special repayments", "chartActual": "Actual, then as planned", "chartMarks": "Recorded"
   },
   "menu": {
     "newLoan": "New loan…", "edit": "Edit", "duplicate": "Duplicate", "activate": "Mark as active", "revert": "Revert to offer",
@@ -80,6 +81,18 @@
     "statuses": { "none": "–", "planned": "planned", "confirmed": "confirmed", "unconfirmed": "not yet confirmed" },
     "phase": "Phase", "phases": { "fixed": "Fixed rate", "followUp": "Follow-up (estimate)", "full": "Full year" },
     "actual": "Actual", "noBaseline": "The original plan is only available for active and closed loans."
+  },
+  "specials": {
+    "title": "Special repayments", "intro": "Record special repayments you have made and planned changes. The projection assumes everything not recorded here is paid as planned.",
+    "onlyActive": "Actual special repayments can be recorded once the loan is marked as active.",
+    "toConfirm": "To confirm", "confirmAll": "Confirm all as planned", "confirmAllTitle_one": "Confirm {{count}} special repayment as planned?", "confirmAllTitle_other": "Confirm {{count}} special repayments as planned?", "confirmAllText": "They are marked as booked with the planned amount.", "correct": "Correct",
+    "confirmedCount_one": "{{count}} confirmed as planned", "confirmedCount_other": "{{count}} confirmed as planned", "recorded": "Actuals & planned changes", "none": "Nothing recorded yet.", "add": "Record special repayment", "effect": "Effect compared to the plan",
+    "assumption": "From the last recorded month on, the chart and key figures continue with the planned special repayments.",
+    "orphaned_one": "{{count}} entry no longer matches a payment date.", "orphaned_other": "{{count}} entries no longer match a payment date.", "noPaymentDate": "No payment date in this month",
+    "booked": "Already booked (actual)", "bookedHint": "Off: a planned change that has not been paid yet.", "plannedChange": "planned change",
+    "sheetTitle": "Special repayment {{date}}", "date": "Month (payment date)", "planned": "Planned: {{amount}}", "amount": "Amount paid", "amountAdditional": "Additional amount",
+    "kinds": { "asPlanned": "As planned", "changed": "Different amount", "skipped": "Skipped", "additional": "Additional" },
+    "desc": { "changed": "{{amount}} instead of {{planned}}", "skipped": "skipped (planned {{planned}})", "additional": "+{{amount}} additional" }
   },
   "settings": {
     "title": "Settings", "language": "Language", "languages": { "system": "System", "de": "Deutsch", "en": "English" },

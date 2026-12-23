@@ -23,6 +23,8 @@ export interface SchedulePanelProps {
   /** Jump target (ISO date), e.g. from a notification deep link. */
   date?: string;
   onChangeView(view: { granularity?: Granularity; projection?: Projection }): void;
+  /** Opens the correction sheet for a row's special repayment (§6.8). */
+  onCorrect?(date: string): void;
 }
 
 type Item =
@@ -31,7 +33,7 @@ type Item =
   | { type: 'divider'; label: string; paidOffBefore?: boolean };
 
 /** Amortization schedule (§6.6). Two-line rows below 560 px pane width, full table above. */
-export function SchedulePanel({ loanId, granularity, projection, date, onChangeView }: SchedulePanelProps) {
+export function SchedulePanel({ loanId, granularity, projection, date, onChangeView, onCorrect }: SchedulePanelProps) {
   const { t } = useTranslation();
   const f = useFormat();
   const { c } = useTheme();
@@ -143,7 +145,7 @@ export function SchedulePanel({ loanId, granularity, projection, date, onChangeV
           </Text>
         }
       />
-      <RowDetailSheet row={detail} loanId={loan.id} canConfirm={loan.status === 'active' && effectiveProjection === 'current'} onClose={() => setDetail(undefined)} />
+      <RowDetailSheet row={detail} loanId={loan.id} canConfirm={loan.status === 'active' && effectiveProjection === 'current'} onCorrect={onCorrect} onClose={() => setDetail(undefined)} />
     </View>
   );
 }
@@ -350,7 +352,7 @@ function DividerRow({ label, paidOffBefore }: { label: string; paidOffBefore?: b
   );
 }
 
-function RowDetailSheet({ row, loanId, canConfirm, onClose }: { row?: ScheduleRow; loanId: string; canConfirm: boolean; onClose(): void }) {
+function RowDetailSheet({ row, loanId, canConfirm, onCorrect, onClose }: { row?: ScheduleRow; loanId: string; canConfirm: boolean; onCorrect?(date: string): void; onClose(): void }) {
   const { t } = useTranslation();
   const f = useFormat();
   const [busy, setBusy] = useState(false);
@@ -363,19 +365,35 @@ function RowDetailSheet({ row, loanId, canConfirm, onClose }: { row?: ScheduleRo
       onClose={onClose}
       testID="row-detail"
       footer={
-        confirmable ? (
-          <Button
-            label={t('schedule.confirmAsPlanned')}
-            icon="checkmark"
-            loading={busy}
-            testID="confirm-as-planned"
-            onPress={async () => {
-              setBusy(true);
-              await useAppStore.getState().confirmAsPlanned(loanId, row.date);
-              setBusy(false);
-              onClose();
-            }}
-          />
+        canConfirm && (confirmable || onCorrect) ? (
+          <>
+            {onCorrect ? (
+              <Button
+                kind="secondary"
+                label={t('specials.correct')}
+                icon="create-outline"
+                testID="correct-row"
+                onPress={() => {
+                  onClose();
+                  onCorrect(row.date);
+                }}
+              />
+            ) : null}
+            {confirmable ? (
+              <Button
+                label={t('schedule.confirmAsPlanned')}
+                icon="checkmark"
+                loading={busy}
+                testID="confirm-as-planned"
+                onPress={async () => {
+                  setBusy(true);
+                  await useAppStore.getState().confirmAsPlanned(loanId, row.date);
+                  setBusy(false);
+                  onClose();
+                }}
+              />
+            ) : null}
+          </>
         ) : undefined
       }>
       <ValueRow label={t('schedule.cols.opening')} value={f.money(row.opening)} />

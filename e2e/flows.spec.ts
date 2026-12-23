@@ -185,6 +185,40 @@ test('schedule: projections, jumps and confirming a special repayment (B2, C3, C
   await expect(page.getByTestId('row-detail')).not.toContainText('not yet confirmed');
 });
 
+test('special repayments: confirm all, record an actual one, see it in the chart (C2, C8, §6.7, §6.8)', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('create-first-loan').click();
+  await createLoan(page, dummyBank);
+  await detailMenu(page, 'activate');
+  await page.getByTestId('confirm-ok').click();
+  await expect(page.getByText('Actual, then as planned').filter({ visible: true })).toBeVisible();
+
+  await vis(page, 'unconfirmed-chip').click();
+  await expect(page).toHaveURL(/\/special$/);
+  await vis(page, 'confirm-all').click();
+  await expect(page.getByTestId('confirm-dialog')).toContainText('Confirm 28 special repayments as planned?');
+  await page.getByTestId('confirm-ok').click();
+  await expect(vis(page, 'confirmed-count')).toHaveText('28 confirmed as planned');
+
+  // 10/2026 actually got 5,000 € on top; the month was confirmed, so the entry takes it over.
+  await vis(page, 'add-special').click();
+  await page.getByTestId('correction-date').fill('2026-10-20');
+  await expect(page.getByTestId('correction-sheet')).toContainText('Special repayment 10/2026');
+  await page.getByTestId('kind-additional').click();
+  await page.getByTestId('correction-amount').fill('5000');
+  await expect(page.getByTestId('correction-effect')).toContainText('03/2034 → 12/2033');
+  await page.getByTestId('correction-save').click();
+  await expect(page.getByTestId('correction-sheet')).toHaveCount(0);
+  await expect(vis(page, 'override-2026-10-01')).toContainText('+€5,000.00 additional');
+  await expect(vis(page, 'effect')).toContainText('03/2034 → 12/2033');
+
+  // Survives a reload; the detail chart marks the month.
+  await page.reload();
+  await expect(vis(page, 'override-2026-10-01')).toBeVisible();
+  await page.goto(page.url().replace(/\/special$/, ''));
+  await expect(vis(page, 'mark-Actual, then as planned-2026-10-01')).toBeVisible();
+});
+
 test('unknown routes and loan ids fall back to the start screen', async ({ page }) => {
   await start(page);
   await page.goto('./does/not/exist');

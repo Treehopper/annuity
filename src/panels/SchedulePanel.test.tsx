@@ -275,6 +275,17 @@ describe('SchedulePanel (§6.6)', () => {
     expect(screen.queryByTestId('row-detail')).toBeNull();
   });
 
+  it('row detail: "Correct" closes the sheet and opens the correction for the row', async () => {
+    const onCorrect = jest.fn();
+    await renderPanel(<SchedulePanel loanId="g8" granularity="monthly" projection="current" onChangeView={onChangeView} onCorrect={onCorrect} />);
+    await fireEvent.press(await screen.findByTestId('row-2034-03-01'));
+    // No special in the final payment, but an additional one can still be recorded.
+    expect(screen.queryByTestId('confirm-as-planned')).toBeNull();
+    await fireEvent.press(screen.getByTestId('correct-row'));
+    expect(onCorrect).toHaveBeenCalledWith('2034-03-01');
+    expect(screen.queryByTestId('row-detail')).toBeNull();
+  });
+
   it('row detail: no confirm action for offers or other projections', async () => {
     await renderSchedule({ projection: 'originalPlan' });
     await fireEvent.press(screen.getByTestId('row-2026-09-01'));

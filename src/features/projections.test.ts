@@ -40,6 +40,13 @@ describe('project', () => {
     expect(Number(plan.kpis.payoff.totalInterest)).toBeLessThan(Number(without.kpis.payoff.totalInterest)); // smaller baseline principal
   });
 
+  it('withoutCorrections drops the overrides but keeps the rules', () => {
+    const corrected: Loan = { ...l, specialOverrides: [{ id: 'o', date: '2026-11-01', kind: 'skipped', confirmed: false }] };
+    const plain = project(corrected, 'withoutCorrections', TODAY);
+    expect(plain.schedule).toEqual(buildSchedule({ ...corrected, specialOverrides: [] }, { today: TODAY }));
+    expect(project(corrected, 'current', TODAY).kpis.payoff.totalInterest).not.toBe(plain.kpis.payoff.totalInterest);
+  });
+
   it('memoizes per loan object, projection and today', () => {
     const a = project(l, 'current', TODAY);
     expect(project(l, 'current', TODAY)).toBe(a);

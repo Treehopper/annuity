@@ -22,6 +22,7 @@ export default function ScheduleRoute() {
         granularity={granularity}
         projection={proj}
         date={date}
+        onCorrect={(d) => nav.openSpecials(loan.id, d)}
         onChangeView={(v) => router.setParams({ ...(v.granularity ? { view: v.granularity } : {}), ...(v.projection ? { projection: v.projection } : {}) })}
       />
     </PanelHost>

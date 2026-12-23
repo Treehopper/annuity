@@ -14,6 +14,7 @@ export {
 export { isMoney, isRate, percentToRate, toMoney, toRate } from './model/decimal';
 export * from './engine/annuity';
 export { buildSchedule, followUpPayment, MAX_ROWS, type ScheduleOptions } from './engine/schedule';
+export { baseSpecial } from './engine/specials';
 export * from './engine/kpis';
 export * from './engine/compare';
 export * from './engine/yearly';

@@ -13,6 +13,8 @@ export interface ChartSeries {
   opening?: number;
   /** Points: ISO date, balance, estimate flag (follow-up phase is drawn dotted). */
   points: { date: string; balance: number; estimate: boolean }[];
+  /** Months with a recorded special repayment (actual or planned change), drawn as dots on the line. */
+  marks?: string[];
 }
 
 export interface BalanceChartProps {
@@ -25,12 +27,14 @@ export interface BalanceChartProps {
   formatDate(iso: string): string;
   accessibilityLabel: string;
   estimateLabel: string;
+  /** Legend entry for the dots of `marks`. */
+  marksLabel?: string;
 }
 
 const toYear = (iso: string) => Number(iso.slice(0, 4)) + (Number(iso.slice(5, 7)) - 1) / 12;
 
 /** Balance-over-time line chart on react-native-svg (§6.15). */
-export function BalanceChart({ series, width, height = 200, fixedEnd, today, formatMoney, formatDate, accessibilityLabel, estimateLabel }: BalanceChartProps) {
+export function BalanceChart({ series, width, height = 200, fixedEnd, today, formatMoney, formatDate, accessibilityLabel, estimateLabel, marksLabel }: BalanceChartProps) {
   const { c } = useTheme();
   const [hover, setHover] = useState<number | undefined>();
   /** A tap on the month already shown hides the readout again (on release, unless the finger moved). */
@@ -166,6 +170,12 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
                 ) : null;
               })
             : null}
+          {series.flatMap((s) =>
+            (s.marks ?? []).map((d) => {
+              const p = s.points.find((q) => q.date.slice(0, 7) === d.slice(0, 7));
+              return p ? <Circle key={`m-${s.name}-${d}`} testID={`mark-${s.name}-${d}`} cx={sx(toYear(p.date))} cy={sy(p.balance)} r={3} fill={c[s.color]} /> : null;
+            }),
+          )}
           {hoverDate ? <Line x1={sx(toYear(hoverDate))} x2={sx(toYear(hoverDate))} y1={pad.t} y2={pad.t + ih} stroke={c.text} strokeWidth={1} /> : null}
         </Svg>
       </View>
@@ -189,6 +199,12 @@ export function BalanceChart({ series, width, height = 200, fixedEnd, today, for
         ))}
         {/* Only when something is drawn dotted; marker lines are solid so dots always mean "estimate". */}
         {paths.some((p) => p.dotted) ? <Text variant="small">{`··· ${estimateLabel}`}</Text> : null}
+        {marksLabel && series.some((s) => s.marks?.length) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.chart1 }} />
+            <Text variant="small">{marksLabel}</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

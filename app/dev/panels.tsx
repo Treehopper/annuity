@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { LoanDetailPanel } from '@/panels/LoanDetailPanel';
 import { LoanListPanel } from '@/panels/LoanListPanel';
 import { SchedulePanel } from '@/panels/SchedulePanel';
+import { SpecialsPanel } from '@/panels/SpecialsPanel';
 import { ThemePanel } from '@/panels/ThemePanel';
 import { useAppStore } from '@/store/appStore';
 import { Text } from '@/ui/components';
@@ -25,8 +26,9 @@ export default function DevPanels() {
   ];
   if (loan)
     panels.push(
-      ['LoanDetailPanel', () => <LoanDetailPanel loanId={loan.id} menu={[]} onOpenSchedule={noop} />],
+      ['LoanDetailPanel', () => <LoanDetailPanel loanId={loan.id} menu={[]} onOpenSchedule={noop} onOpenSpecials={noop} />],
       ['SchedulePanel', () => <SchedulePanel loanId={loan.id} granularity="monthly" projection="current" onChangeView={noop} />],
+      ['SpecialsPanel', () => <SpecialsPanel loanId={loan.id} />],
     );
   return (
     <ScrollView contentContainerStyle={{ padding: space.l, gap: space.xl }}>

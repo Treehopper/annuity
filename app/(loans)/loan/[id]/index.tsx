@@ -19,7 +19,7 @@ export default function LoanDetailRoute() {
   // With a single loan the detail is the root: no back arrow (§6.5).
   return (
     <PanelHost variant={cls === 'compact' ? 'stack' : 'pane'} onBack={cls === 'compact' && !single ? nav.backToOverview : undefined}>
-      <LoanDetailPanel loanId={loan.id} menu={menu} onOpenSchedule={nav.openSchedule} />
+      <LoanDetailPanel loanId={loan.id} menu={menu} onOpenSchedule={nav.openSchedule} onOpenSpecials={nav.openSpecials} />
     </PanelHost>
   );
 }

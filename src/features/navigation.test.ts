@@ -53,6 +53,8 @@ describe('compact pushes screens (§4.12 rule 3)', () => {
     ['editLoan', (n: Nav) => n.editLoan('a'), '/loan/a/edit'],
     ['openSchedule', (n: Nav) => n.openSchedule('a'), '/loan/a/schedule'],
     ['openSchedule with date', (n: Nav) => n.openSchedule('a', '2026-11-01'), '/loan/a/schedule?date=2026-11-01'],
+    ['openSpecials', (n: Nav) => n.openSpecials('a'), '/loan/a/special'],
+    ['openSpecials with date', (n: Nav) => n.openSpecials('a', '2026-11-01'), '/loan/a/special?date=2026-11-01'],
     ['settings', (n: Nav) => n.settings(), '/settings'],
     ['settings/theme', (n: Nav) => n.settings('theme'), '/settings/theme'],
   ])('%s', async (_name, run, href) => {

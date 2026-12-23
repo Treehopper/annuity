@@ -1,4 +1,4 @@
-import type { Loan, Result, Settings } from '@alp/core';
+import type { Loan, Result, Settings, SpecialRepaymentOverride } from '@alp/core';
 import { create } from 'zustand';
 
 import { getCore } from '@/composition';
@@ -28,6 +28,10 @@ export interface AppState {
   duplicateLoan(id: string): Promise<Result<Loan>>;
   lifecycle(id: string, action: 'activate' | 'rebaseline' | 'revertToOffer' | 'close' | 'reopen'): Promise<Result<Loan>>;
   confirmAsPlanned(loanId: string, date: string): Promise<Result<Loan>>;
+  /** Adds or replaces the special repayment correction for its date (§6.8). */
+  setOverride(loanId: string, override: Omit<SpecialRepaymentOverride, 'id'> & { id?: string }): Promise<Result<Loan>>;
+  removeOverride(loanId: string, overrideId: string): Promise<Result<Loan>>;
+  confirmPastAsPlanned(loanId: string): Promise<Result<Loan>>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   newLoanTemplate(): Promise<Loan>;
 }
@@ -98,6 +102,18 @@ export const useAppStore = create<AppState>((set, get) => {
 
     async confirmAsPlanned(loanId, date) {
       return applyResult(await getCore().specials.setOverride(loanId, { date, kind: 'asPlanned', confirmed: true }));
+    },
+
+    async setOverride(loanId, override) {
+      return applyResult(await getCore().specials.setOverride(loanId, override));
+    },
+
+    async removeOverride(loanId, overrideId) {
+      return applyResult(await getCore().specials.removeOverride(loanId, overrideId));
+    },
+
+    async confirmPastAsPlanned(loanId) {
+      return applyResult(await getCore().specials.confirmPastAsPlanned(loanId));
     },
 
     async updateSettings(patch) {

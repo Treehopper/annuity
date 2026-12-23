@@ -263,3 +263,16 @@ describe('BalanceChart (§6.15)', () => {
     expect(all('RNSVGSvgView')[0]!.props.width).toBe(160);
   });
 });
+
+it('marks recorded special repayments as dots on their line, with a legend entry', async () => {
+  await draw({ series: [{ ...current, marks: ['2024-03-01', '2030-01-01'] }, plan], marksLabel: 'Recorded' });
+  // Months outside the line (e.g. after payoff) get no dot.
+  expect(screen.getByTestId('mark-Current-2024-03-01')).toBeTruthy();
+  expect(screen.queryByTestId('mark-Current-2030-01-01')).toBeNull();
+  expect(screen.getByText('Recorded')).toBeTruthy();
+});
+
+it('shows no marks legend without marks', async () => {
+  await draw({ marksLabel: 'Recorded' });
+  expect(screen.queryByText('Recorded')).toBeNull();
+});

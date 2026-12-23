@@ -24,6 +24,8 @@ export function useLoanNavigation() {
       createLoan: () => go('/loan/new'),
       editLoan: (id: string) => go(`/loan/${id}/edit`),
       openSchedule: (id: string, date?: string) => go(`/loan/${id}/schedule${date ? `?date=${date}` : ''}`),
+      /** Special repayments & corrections (§6.7); a date opens its correction sheet (§6.8). */
+      openSpecials: (id: string, date?: string) => go(`/loan/${id}/special${date ? `?date=${date}` : ''}`),
       backToOverview: () => back('/'),
       backToLoan: (id: string) => back(`/loan/${id}`),
       /** After saving: show the loan's detail. A second loan makes the overview the root again (§6.2). */
